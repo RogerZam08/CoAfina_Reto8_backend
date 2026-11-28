@@ -1,6 +1,7 @@
 // views/api-view.js
 const pool = require('../config/db');
 const { getCountryFromRegion, getCoordinatesForRegion } = require('../lib/geography');
+const { mapRowToArtwork } = require('../lib/artwork-mapper');
 
 // ─── URL helpers & caché ──────────────────────────────────────────────────────
 
@@ -544,3 +545,26 @@ function CAST_YEAR_NATIVO(fechaStr) {
   
   return null;
 }
+exports.artworks = async (req, res) => {
+  try {
+    const query = `
+      SELECT o.id, o.url_objeto, o.titulo, o.autor, o.lugar_origen, o.estilo_cultura,
+             o.fecha, o.tipo_objeto, o.material_tecnica, o.numero_inventario,
+             o.dimensiones, o.creditos, o.otras_denominaciones, o.imagen_url,
+             o.imagen_local, o.thumbnail_local, o.thumb_url, o.commons_title,
+             o.commons_pageid, o.lat, o.lon,
+             c.slug AS coleccion_slug, c.nombre AS coleccion_nombre
+      FROM objetos o
+      LEFT JOIN colecciones c ON o.coleccion_id = c.id
+      ORDER BY
+  CASE WHEN c.slug IS NOT NULL AND c.slug NOT LIKE '%rietberg%' THEN 0 ELSE 1 END,
+  o.id ASC
+    `;
+    const { rows } = await pool.query(query);
+    const artworks = rows.map(mapRowToArtwork).filter(Boolean);
+    res.json(artworks);
+  } catch (e) {
+    console.error('Error en /api/artworks:', e);
+    res.status(500).json({ message: 'Error al obtener artworks desde SQL' });
+  }
+};

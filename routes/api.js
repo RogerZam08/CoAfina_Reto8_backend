@@ -11,5 +11,6 @@ router.get('/wiki/:title', APIVIEW.wiki);
 router.get('/proxy', APIVIEW.imageProxy);
 router.get('/regions', APIVIEW.regions);
 router.get('/check-urls', APIVIEW.checkUrls);
+router.get('/artworks', APIVIEW.artworks);
 
 module.exports = router;

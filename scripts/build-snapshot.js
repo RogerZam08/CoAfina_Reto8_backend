@@ -6,7 +6,6 @@
  * 2. Obras Precolombinas CC0 desde Cleveland Museum of Art Open Access API (`catalog_api`).
  * 3. Obras Precolombinas CC BY 3.0 de Birmingham Museum of Art desde Wikimedia Commons (`commons_only`).
  * 4. Obras Precolombinas CC BY-SA de Museo Chileno de Arte Precolombino (Santiago) vía Wikimedia Commons (`commons_only`).
- * 5. Aportes comunitarios iniciales (incluyendo lenguas originarias) para `aportes_comunitarios`.
  *
  * Uso: bun run scripts/build-snapshot.js [--offline]
  */
@@ -17,7 +16,6 @@ const fs = require('fs');
 const path = require('path');
 const { mapRowToArtwork } = require('../lib/artwork-mapper');
 const { getCoordinatesForRegion } = require('../lib/geography');
-const { DEFAULT_ORIGIN_LANGUAGE_SEEDS } = require('../lib/snapshot-store');
 const { repairWikimediaUrl } = require('../lib/wikimedia-url');
 const { fetchClevelandArtworks, COLLECTION_META: CLEVELAND_META } = require('./sync-cleveland');
 const { fetchMchapArtworks, buildFallbackMchap, COLLECTION_META: MCHAP_META } = require('./sync-mchap');
@@ -510,45 +508,6 @@ function buildFallbackBirmingham() {
   }).filter(Boolean);
 }
 
-const SEED_CONTRIBUTIONS = [
-  {
-    id: 1,
-    objeto_id: null,
-    artwork_external_id: 'rietberg-2025-1171',
-    autor_nombre: 'Colectivo Textil Qhapaq',
-    comunidad_o_rol: 'Tejedoras e investigadoras textiles andinas, Cusco',
-    tipo: 'contexto_cultural',
-    idioma: 'es',
-    contenido: 'En los textiles compuestos del Horizonte Tardío, la unión de cuatro paños responde tanto a técnicas de telar de cintura como a una lógica ceremonial de dualidad y complementariedad (yanantin).',
-    referencia_url: 'https://rietberg.ch/sammlungen/2025-1171',
-    created_at: '2026-11-20T14:30:00.000Z',
-  },
-  {
-    id: 2,
-    objeto_id: null,
-    artwork_external_id: 'cleveland-1962-32',
-    autor_nombre: 'Proyecto Epigráfico Usumacinta',
-    comunidad_o_rol: 'Epigrafistas e historiadores mayas',
-    tipo: 'nombre_originario',
-    idioma: 'es',
-    contenido: 'Los glifos del panel registran el nombre de los escultores K’in Lakam Chahk y Jun Nat Omootz, evidenciando el reconocimiento nominal de artistas cortesanos del Clásico tardío en el río Usumacinta.',
-    referencia_url: 'https://clevelandart.org/art/1962.32',
-    created_at: '2026-11-22T18:10:00.000Z',
-  },
-  {
-    id: 4,
-    objeto_id: null,
-    artwork_external_id: 'rietberg-2025-336',
-    autor_nombre: 'Mesa Curatorial Amatohtli',
-    comunidad_o_rol: 'Auditoría de colecciones abiertas',
-    tipo: 'correccion_ficha',
-    idioma: 'es',
-    contenido: 'Nota de curaduría abierta: esta pieza de cultura Kuba (República Democrática del Congo) aparece incluida en la categoría de la Colección Reinhart en Wikimedia, pero se excluye del catálogo precolombino americano por coherencia geográfica y cultural.',
-    referencia_url: 'https://rietberg.ch/sammlungen/2025-336',
-    created_at: '2026-11-26T09:00:00.000Z',
-  },
-  ...DEFAULT_ORIGIN_LANGUAGE_SEEDS.map((s) => ({ ...s })),
-];
 
 async function buildSnapshot({ offline = false } = {}) {
   const sql = fs.readFileSync(SQL_PATH, 'utf8');
@@ -710,7 +669,7 @@ async function buildSnapshot({ offline = false } = {}) {
       },
     ],
     artworks: allArtworks,
-    contributions: SEED_CONTRIBUTIONS,
+    contributions: [],
   };
 
   fs.mkdirSync(path.dirname(OUTPUT_PATH), { recursive: true });

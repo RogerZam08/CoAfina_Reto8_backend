@@ -42,7 +42,7 @@ test('buildThemesPayload returns arte-precolombino active and PoC themes in ES a
   assert.ok(active.total_artworks >= 700);
   const textiles = es.themes.find((t) => t.slug === 'textiles-etnograficos');
   assert.equal(textiles.status, 'poc');
-  assert.ok(textiles.total_artworks >= 1);
+  assert.equal(textiles.total_artworks, 0);
 
   const en = buildThemesPayload({ artworks: snap.artworks, collections: snap.collections, lang: 'en' });
   assert.equal(en.themes[0].title, 'Pre-Columbian Art');

@@ -145,31 +145,7 @@ test('HTTP integration: contributions, ai guide, SSRF rejection, 404 JSON, OpenA
     const getContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`);
     assert.equal(getContrib.status, 200);
     const contribData = await getContrib.json();
-    assert.ok(contribData.total >= 1);
-
-    const arnContrib = await fetch(`${base}/api/artworks/mchap-93192695/contributions?tipo=nombre_originario&idioma=arn`);
-    assert.equal(arnContrib.status, 200);
-    const arnJson = await arnContrib.json();
-    assert.equal(arnJson.total, 1);
-    assert.equal(arnJson.items[0].idioma, 'arn');
-    assert.match(arnJson.items[0].contenido, /Chemamüll/);
-
-    const emptyFilter = await fetch(`${base}/api/artworks/mchap-93192695/contributions?idioma=es`);
-    assert.equal(emptyFilter.status, 200);
-    const emptyFilterJson = await emptyFilter.json();
-    assert.equal(emptyFilterJson.total, 0);
-
-    for (const [id, code] of [
-      ['birmingham-bma-1962-cocijo', 'zap'],
-      ['birmingham-bma-qero-inca', 'qu'],
-      ['birmingham-bma-huehueteotl', 'nah'],
-    ]) {
-      const r = await fetch(`${base}/api/artworks/${id}/contributions?tipo=nombre_originario&idioma=${code}`);
-      assert.equal(r.status, 200);
-      const j = await r.json();
-      assert.equal(j.total, 1);
-      assert.equal(j.items[0].idioma, code);
-    }
+    assert.equal(contribData.total, 0);
 
     const badContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
       method: 'POST',
@@ -189,6 +165,10 @@ test('HTTP integration: contributions, ai guide, SSRF rejection, 404 JSON, OpenA
       }),
     });
     assert.equal(okContrib.status, 201);
+    for (const [language, count] of [['es', 1], ['arn', 0]]) {
+      const response = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions?tipo=contexto_cultural&idioma=${language}`);
+      assert.equal((await response.json()).total, count);
+    }
 
     const aiResp = await fetch(`${base}/api/ai/guide`, {
       method: 'POST',

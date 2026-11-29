@@ -421,12 +421,12 @@ async function saveMchapArtwork(pool, coleccionId, item) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock($1, $2)', [coleccionId, item.commons_pageid]);
     const { rows } = await client.query(
       `SELECT id FROM objetos
-       WHERE commons_title = $1
-          OR (coleccion_id = $2 AND numero_inventario = $3)
+       WHERE coleccion_id = $2 AND (commons_title = $1 OR numero_inventario = $3 OR external_id = $4)
        FOR UPDATE`,
-      [item.commons_title, coleccionId, item.numero_inventario]
+      [item.commons_title, coleccionId, item.numero_inventario, item.external_id]
     );
 
     if (rows.length === 0) {

@@ -13,6 +13,14 @@ const expensiveLimiter = rateLimit({
   message: { error: 'Too Many Requests', message: 'Límite temporal excedido; intenta en unos segundos.' },
 });
 
+const adminLimiter = rateLimit({
+  windowMs: 15 * 60_000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too Many Requests', message: 'Límite administrativo excedido; intenta nuevamente en 15 minutos.' },
+});
+
 // Salud, documentación, facetas y métricas institucionales
 router.get('/', APIVIEW.inicio);
 router.get('/health', APIVIEW.health);
@@ -39,6 +47,6 @@ router.get('/objects/buscar', APIVIEW.buscar);
 router.get('/wiki/:title', APIVIEW.wiki);
 router.get('/regions', APIVIEW.regions);
 router.get('/proxy', expensiveLimiter, APIVIEW.imageProxy);
-router.get('/check-urls', expensiveLimiter, APIVIEW.checkUrls);
+router.get('/check-urls', adminLimiter, APIVIEW.checkUrls);
 
 module.exports = router;

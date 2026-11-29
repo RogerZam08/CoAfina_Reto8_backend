@@ -8,6 +8,7 @@ const test = require('node:test');
 
 const { createApp } = require('../lib/create-app');
 const { resetSnapshotStore } = require('../lib/snapshot-store');
+const { clearImageCache } = require('../lib/image-proxy');
 const { _internals } = require('../views/api-view');
 
 async function withServer(fn) {
@@ -164,24 +165,86 @@ test('HTTP integration: contributions, ai guide, SSRF rejection, 404 JSON, OpenA
       assert.equal(j.items[0].idioma, code);
     }
 
-    const badContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ autor_nombre: '', tipo: 'otro', contenido: '' }),
-    });
-    assert.equal(badContrib.status, 400);
+    const prevWrite = process.env.CONTRIBUTIONS_WRITE;
+    const prevModToken = process.env.CONTRIBUTION_MODERATION_TOKEN;
+    try {
+      delete process.env.CONTRIBUTIONS_WRITE;
+      const closedContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          autor_nombre: 'Investigación Comunitaria',
+          tipo: 'contexto_cultural',
+          contenido: 'Aporte bloqueado por defecto.',
+        }),
+      });
+      assert.equal(closedContrib.status, 403);
 
-    const okContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        autor_nombre: 'Investigación Comunitaria',
-        comunidad_o_rol: 'Archivo Epigráfico',
-        tipo: 'contexto_cultural',
-        contenido: 'Registro verificado durante prueba de integración.',
-      }),
-    });
-    assert.equal(okContrib.status, 201);
+      process.env.CONTRIBUTIONS_WRITE = 'on';
+      const badContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ autor_nombre: '', tipo: 'otro', contenido: '' }),
+      });
+      assert.equal(badContrib.status, 400);
+
+      const badLangContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          autor_nombre: 'Investigación Comunitaria',
+          tipo: 'contexto_cultural',
+          idioma: 'invalid_lang!',
+          contenido: 'Registro con idioma inválido.',
+        }),
+      });
+      assert.equal(badLangContrib.status, 400);
+
+      const okContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          autor_nombre: 'Investigación Comunitaria',
+          comunidad_o_rol: 'Archivo Epigráfico',
+          tipo: 'contexto_cultural',
+          contenido: 'Registro verificado durante prueba de integración.',
+        }),
+      });
+      assert.equal(okContrib.status, 201);
+
+      process.env.CONTRIBUTION_MODERATION_TOKEN = 'mod-secret-phase2-token';
+      const unauthMod = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          autor_nombre: 'Investigación Comunitaria',
+          tipo: 'nombre_originario',
+          idioma: 'arn',
+          contenido: 'Chemamüll — registro moderado',
+        }),
+      });
+      assert.equal(unauthMod.status, 401);
+
+      const okMod = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-moderation-token': 'mod-secret-phase2-token',
+        },
+        body: JSON.stringify({
+          autor_nombre: 'Investigación Comunitaria',
+          tipo: 'nombre_originario',
+          idioma: 'arn',
+          contenido: 'Chemamüll — registro moderado',
+        }),
+      });
+      assert.equal(okMod.status, 201);
+    } finally {
+      if (prevWrite === undefined) delete process.env.CONTRIBUTIONS_WRITE;
+      else process.env.CONTRIBUTIONS_WRITE = prevWrite;
+      if (prevModToken === undefined) delete process.env.CONTRIBUTION_MODERATION_TOKEN;
+      else process.env.CONTRIBUTION_MODERATION_TOKEN = prevModToken;
+    }
 
     const aiResp = await fetch(`${base}/api/ai/guide`, {
       method: 'POST',
@@ -233,9 +296,117 @@ test('HTTP integration: contributions, ai guide, SSRF rejection, 404 JSON, OpenA
     const legacyBcJson = await legacyBc.json();
     assert.ok(legacyBcJson.total >= 2);
 
+    const badArrayGuide = await fetch(`${base}/api/ai/guide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '[]',
+    });
+    assert.equal(badArrayGuide.status, 400);
+
+    const blankArtwork = await fetch(`${base}/api/artworks/%20`);
+    assert.equal(blankArtwork.status, 404);
+
+    const blankYear = await fetch(`${base}/api/objects/anio/%20`);
+    assert.equal(blankYear.status, 400);
+
+    const unpaginatedExplicit = await fetch(`${base}/api/artworks?paginated=false&museum=mchap&limit=5`);
+    assert.equal(unpaginatedExplicit.status, 200);
+    const unpaginatedList = await unpaginatedExplicit.json();
+    assert.equal(Array.isArray(unpaginatedList), true);
+    assert.equal(unpaginatedList.length, 15);
+
     const legacySearch = await fetch(`${base}/api/objects/buscar?q=chancay`);
     assert.equal(legacySearch.status, 200);
     const legacySearchJson = await legacySearch.json();
     assert.ok(legacySearchJson.total >= 1);
+  });
+});
+
+test('HTTP integration: Phase 2 OWASP headers, proxy CORP, and check-urls hardening + rate limit', async () => {
+  await withServer(async (base) => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    const prevAdminToken = process.env.ADMIN_TOKEN;
+    const prevFetch = globalThis.fetch;
+    try {
+      const healthResp = await prevFetch(`${base}/api/health`);
+      assert.equal(healthResp.status, 200);
+      assert.equal(healthResp.headers.get('x-frame-options'), 'DENY');
+      assert.equal(healthResp.headers.get('cross-origin-resource-policy'), 'same-origin');
+      assert.equal(healthResp.headers.get('x-content-type-options'), 'nosniff');
+      const permPolicy = healthResp.headers.get('permissions-policy') || '';
+      assert.match(permPolicy, /camera=\(\)/);
+      assert.match(permPolicy, /geolocation=\(\)/);
+      assert.match(permPolicy, /microphone=\(\)/);
+      const apiCsp = healthResp.headers.get('content-security-policy') || '';
+      assert.match(apiCsp, /default-src 'none'/);
+      assert.match(apiCsp, /frame-ancestors 'none'/);
+      assert.doesNotMatch(apiCsp, /unsafe-inline/);
+
+      const docsResp = await prevFetch(`${base}/api/docs`);
+      assert.equal(docsResp.status, 200);
+      const docsCsp = docsResp.headers.get('content-security-policy') || '';
+      assert.match(docsCsp, /sha256-/);
+      assert.match(docsCsp, /frame-ancestors 'none'/);
+      assert.doesNotMatch(docsCsp, /unsafe-inline/);
+
+      const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00]);
+      globalThis.fetch = async (url, init) => {
+        const target = String(url);
+        if (target.startsWith(base)) return prevFetch(url, init);
+        if (init && init.method === 'HEAD') {
+          return new Response(null, {
+            status: 301,
+            headers: { location: 'https://upload.wikimedia.org/redirected.jpg' },
+          });
+        }
+        return new Response(pngBytes, {
+          status: 200,
+          headers: { 'content-type': 'image/png', 'content-length': String(pngBytes.length) },
+        });
+      };
+
+      const proxyResp = await prevFetch(
+        `${base}/api/proxy?url=${encodeURIComponent('https://res.cloudinary.com/dknjjknco/image/upload/v1/test-corp.png')}`
+      );
+      assert.equal(proxyResp.status, 200);
+      assert.equal(proxyResp.headers.get('cross-origin-resource-policy'), 'cross-origin');
+      assert.equal(proxyResp.headers.get('x-content-type-options'), 'nosniff');
+
+      process.env.NODE_ENV = 'production';
+      process.env.ADMIN_TOKEN = 'too-short-token';
+      const shortTokenResp = await prevFetch(`${base}/api/check-urls`);
+      assert.equal(shortTokenResp.status, 403);
+      process.env.NODE_ENV = prevNodeEnv;
+
+      const strongToken = 'a'.repeat(32);
+      process.env.ADMIN_TOKEN = strongToken;
+      const checkResp = await prevFetch(`${base}/api/check-urls?limit=1`, {
+        headers: { Authorization: `Bearer ${strongToken}` },
+      });
+      assert.equal(checkResp.status, 200);
+      const checkJson = await checkResp.json();
+      assert.equal(checkJson.total, 1);
+      assert.equal(checkJson.valid, 1);
+      assert.equal(checkJson.invalid, 0);
+
+      let hit429 = false;
+      for (let i = 0; i < 12; i += 1) {
+        const r = await prevFetch(`${base}/api/check-urls`, {
+          headers: { 'x-admin-token': 'invalid-token' },
+        });
+        if (r.status === 429) {
+          hit429 = true;
+          break;
+        }
+      }
+      assert.equal(hit429, true);
+    } finally {
+      globalThis.fetch = prevFetch;
+      clearImageCache();
+      if (prevNodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = prevNodeEnv;
+      if (prevAdminToken === undefined) delete process.env.ADMIN_TOKEN;
+      else process.env.ADMIN_TOKEN = prevAdminToken;
+    }
   });
 });

@@ -28,18 +28,23 @@ function isDbConfigured() {
   return Boolean(process.env.DB_HOST && process.env.DB_USER && process.env.DB_NAME);
 }
 
+function getSslConfig() {
+  if (process.env.DB_SSL !== 'true') return false;
+  return {
+    rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED !== 'false',
+    ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, '\n') } : {}),
+  };
+}
+
 function createPool() {
   loadEnvOnce();
-  const sslEnabled = process.env.DB_SSL === 'true';
   const pool = new Pool({
     host: process.env.DB_HOST,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
     port: Number(process.env.DB_PORT) || 5432,
-    ssl: sslEnabled
-      ? { rejectUnauthorized: process.env.DB_SSL_REJECT_UNAUTHORIZED === 'true' }
-      : false,
+    ssl: getSslConfig(),
     max: Number(process.env.DB_POOL_MAX) || 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS) || 4_000,
@@ -78,6 +83,7 @@ async function endPool() {
 module.exports = {
   isDbConfigured,
   getPool,
+  getSslConfig,
   query,
   connect,
   end: endPool,

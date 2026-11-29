@@ -21,6 +21,7 @@ const {
 } = require('../lib/image-proxy');
 const {
   CAST_YEAR_NATIVO,
+  asScalarQueryString,
   buildCollectionsSummary,
   filterAndSortArtworks,
   invalidateCatalogCache,
@@ -28,6 +29,15 @@ const {
   mapArtworkToLegacyObject,
 } = require('../lib/catalog-loader');
 const { escapeCsvCell, toCsv, toGeoJson } = require('../lib/exporters');
+
+function isPlainJsonObject(val) {
+  return Boolean(val && typeof val === 'object' && !Array.isArray(val));
+}
+
+function resolveLang(req, preferred) {
+  const raw = preferred !== undefined ? asScalarQueryString(preferred) : asScalarQueryString(req.query?.lang);
+  return raw.trim().toLowerCase() === 'en' ? 'en' : 'es';
+}
 
 function safeTimingEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
@@ -41,10 +51,24 @@ function getSafeBaseUrl(req) {
   if (envUrl && /^https?:\/\//i.test(envUrl.trim())) {
     return envUrl.trim().replace(/\/$/, '');
   }
-  const rawHost = String(req.get('host') || '').trim();
-  const safeHost = /^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost) ? rawHost : 'localhost:3001';
-  const proto = req.protocol === 'https' ? 'https' : 'http';
-  return `${proto}://${safeHost}`;
+  const rawHost = String(req?.get?.('host') || '').trim();
+  const proto = req?.protocol === 'https' ? 'https' : 'http';
+  const fallbackPort = Number(process.env.PORT) || 3001;
+  const allowedHosts = (process.env.ALLOWED_HOSTS || '')
+    .split(',')
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (/^[a-zA-Z0-9.-]+(?::\d{1,5})?$/.test(rawHost)) {
+    const lower = rawHost.toLowerCase();
+    const hostname = lower.split(':')[0];
+    const isExplicitlyAllowed = allowedHosts.includes(lower) || allowedHosts.includes(hostname);
+    const isLocalDev = process.env.NODE_ENV !== 'production' && (hostname === 'localhost' || hostname === '127.0.0.1');
+    if (isExplicitlyAllowed || isLocalDev) {
+      return `${proto}://${rawHost}`;
+    }
+  }
+  return `${proto}://localhost:${fallbackPort}`;
 }
 
 async function persistContribution({
@@ -88,7 +112,10 @@ async function persistContribution({
           );
       return rows[0];
     } catch (err) {
-      console.warn('[contributions] Error insert DB, guardando en memoria:', err.message);
+      console.error('[contributions] Error insert DB:', err.message);
+      const dbErr = new Error('No se pudo persistir el aporte en la base de datos.');
+      dbErr.status = 503;
+      throw dbErr;
     }
   }
 
@@ -144,7 +171,7 @@ exports.health = async (req, res) => {
 };
 
 exports.colecciones = async (req, res) => {
-  const lang = String(req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+  const lang = resolveLang(req);
   const { artworks, collections, translations } = await loadCatalogData();
   const list = buildCollectionsSummary(collections, artworks, lang, translations?.collectionTranslations);
   return res.json({
@@ -154,12 +181,15 @@ exports.colecciones = async (req, res) => {
 };
 
 exports.filters = async (req, res) => {
-  const lang = String(req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+  const lang = resolveLang(req);
   const { artworks, collections, translations } = await loadCatalogData();
 
   const scoped = filterAndSortArtworks(
     artworks,
-    { coleccion_id: req.query.coleccion_id, museum: req.query.museum },
+    {
+      coleccion_id: asScalarQueryString(req.query.coleccion_id),
+      museum: asScalarQueryString(req.query.museum),
+    },
     collections
   ).map((a) => localizeArtwork(a, lang, translations?.objectTranslations));
 
@@ -205,7 +235,7 @@ exports.filters = async (req, res) => {
 };
 
 exports.artworks = async (req, res) => {
-  const lang = String(req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+  const lang = resolveLang(req);
   const { mode, artworks, collections, translations } = await loadCatalogData();
   const filtered = filterAndSortArtworks(artworks, req.query, collections)
     .map((a) => localizeArtwork(a, lang, translations?.objectTranslations));
@@ -213,14 +243,14 @@ exports.artworks = async (req, res) => {
   res.setHeader('X-Total-Count', String(filtered.length));
   res.setHeader('X-Data-Source', mode);
 
-  const wantsPagination =
-    req.query.paginated === 'true' ||
-    req.query.page !== undefined ||
-    req.query.limit !== undefined;
+  const explicitPaginated = asScalarQueryString(req.query.paginated).trim().toLowerCase();
+  const wantsPagination = explicitPaginated === 'false'
+    ? false
+    : (explicitPaginated === 'true' || req.query.page !== undefined || req.query.limit !== undefined);
 
   if (wantsPagination) {
-    const pageRaw = parseInt(req.query.page || '1', 10);
-    const limitRaw = parseInt(req.query.limit || '24', 10);
+    const pageRaw = parseInt(asScalarQueryString(req.query.page || '1'), 10);
+    const limitRaw = parseInt(asScalarQueryString(req.query.limit || '24'), 10);
     const page = Number.isNaN(pageRaw) || pageRaw < 1 ? 1 : pageRaw;
     const limit = Number.isNaN(limitRaw) || limitRaw < 1 ? 24 : Math.min(200, limitRaw);
     const total = filtered.length;
@@ -242,9 +272,14 @@ exports.artworks = async (req, res) => {
 
 exports.artworkById = async (req, res) => {
   const id = String(req.params.id || '').trim();
-  const lang = String(req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+  if (!id) {
+    return res.status(404).json({ error: 'Not Found', message: 'Obra no encontrada' });
+  }
+  const lang = resolveLang(req);
   const { artworks, translations } = await loadCatalogData();
-  const found = artworks.find((a) => a.id === id) || artworks.find((a) => a.inventory_number === id);
+  const found =
+    artworks.find((a) => a.id === id) ||
+    artworks.find((a) => Boolean(a.inventory_number) && a.inventory_number === id);
   if (!found) {
     return res.status(404).json({ error: 'Not Found', message: `Obra no encontrada: ${id}` });
   }
@@ -258,7 +293,7 @@ exports.collectionsReadiness = async (req, res) => {
 };
 
 exports.themes = async (req, res) => {
-  const lang = String(req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+  const lang = resolveLang(req);
   const { artworks, collections } = await loadCatalogData();
   return res.json(buildThemesPayload({ artworks, collections, lang }));
 };
@@ -272,7 +307,7 @@ exports.exportDataset = async (req, res) => {
     });
   }
 
-  const lang = String(req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+  const lang = resolveLang(req);
   const { mode, artworks, collections, translations } = await loadCatalogData();
   const filtered = filterAndSortArtworks(artworks, req.query, collections)
     .map((a) => localizeArtwork(a, lang, translations?.objectTranslations));
@@ -296,7 +331,7 @@ exports.exportDataset = async (req, res) => {
   return res.json({
     generated_at: new Date().toISOString(),
     source: mode,
-    license: 'CC0 1.0 / CC BY 3.0 (ver campo license por obra)',
+    license: 'CC0 1.0 / CC BY 3.0 / CC BY-SA 3.0 & 4.0 (ver campo license por obra)',
     total: filtered.length,
     items: filtered,
   });
@@ -311,10 +346,10 @@ const VALID_CONTRIBUTION_TYPES = new Set([
 
 exports.listContributions = async (req, res) => {
   const artworkId = String(req.params.id || '').trim();
-  const tipo = typeof req.query.tipo === 'string' ? req.query.tipo.trim().toLowerCase() : '';
-  const idioma = typeof req.query.idioma === 'string' ? req.query.idioma.trim().toLowerCase() : '';
+  const tipo = asScalarQueryString(req.query.tipo).trim().toLowerCase().slice(0, 40);
+  const idioma = asScalarQueryString(req.query.idioma).trim().toLowerCase().slice(0, 40);
   const { dbConnected, artworks } = await loadCatalogData();
-  const exists = artworks.find((a) => a.id === artworkId);
+  const exists = artworkId ? artworks.find((a) => a.id === artworkId) : null;
   if (!exists) {
     return res.status(404).json({ error: 'Not Found', message: `Obra no encontrada: ${artworkId}` });
   }
@@ -349,15 +384,38 @@ exports.listContributions = async (req, res) => {
   return res.json({ artworkId, total: items.length, items });
 };
 
+const VALID_BCP47_REGEX = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/i;
+
 exports.createContribution = async (req, res) => {
+  if (String(process.env.CONTRIBUTIONS_WRITE || 'off').toLowerCase() !== 'on') {
+    return res.status(403).json({
+      error: 'Contributions Closed',
+      message: 'Los aportes están en revisión durante la demostración pública. Gracias por tu interés: vuelve pronto.',
+    });
+  }
+  const modToken = process.env.CONTRIBUTION_MODERATION_TOKEN;
+  if (modToken) {
+    const authHeader = req.get('authorization') || '';
+    const bearerMod = /^Bearer\s+/i.test(authHeader) ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+    const providedMod = req.get('x-moderation-token') || bearerMod;
+    if (!safeTimingEqual(providedMod, modToken)) {
+      return res.status(401).json({
+        error: 'Unauthorized',
+        message: 'CONTRIBUTION_MODERATION_TOKEN inválido o ausente.',
+      });
+    }
+  }
   const artworkId = String(req.params.id || '').trim();
   const { dbConnected, artworks } = await loadCatalogData();
-  const exists = artworks.find((a) => a.id === artworkId);
+  const exists = artworkId ? artworks.find((a) => a.id === artworkId) : null;
   if (!exists) {
     return res.status(404).json({ error: 'Not Found', message: `Obra no encontrada: ${artworkId}` });
   }
 
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  if (!isPlainJsonObject(req.body)) {
+    return res.status(400).json({ error: 'Validation Error', message: 'El cuerpo JSON debe ser un objeto válido.' });
+  }
+  const body = req.body;
   const autorNombre = String(body.autor_nombre || '').trim();
   const tipo = String(body.tipo || '').trim();
   const contenido = String(body.contenido || '').trim();
@@ -371,6 +429,9 @@ exports.createContribution = async (req, res) => {
   }
   if (!VALID_CONTRIBUTION_TYPES.has(tipo)) {
     errors.push('tipo debe ser contexto_cultural, nombre_originario, correccion_ficha o memoria_oral');
+  }
+  if (!VALID_BCP47_REGEX.test(idioma)) {
+    errors.push('idioma debe ser un código ISO 639 / BCP-47 válido (ej. es, en, nah, qu, zap, arn)');
   }
   if (contenido.length < 5 || contenido.length > 2000) {
     errors.push('contenido es obligatorio (5 a 2000 caracteres)');
@@ -394,23 +455,39 @@ exports.createContribution = async (req, res) => {
     return res.status(400).json({ error: 'Validation Error', message: errors.join('; '), errors });
   }
 
-  const item = await persistContribution({
-    dbConnected,
-    artworkId,
-    exists,
-    autorNombre,
-    comunidadORol,
-    tipo,
-    idioma,
-    contenido,
-    refRaw,
-  });
-  return res.status(201).json({ item });
+  try {
+    const item = await persistContribution({
+      dbConnected,
+      artworkId,
+      exists,
+      autorNombre,
+      comunidadORol,
+      tipo,
+      idioma,
+      contenido,
+      refRaw,
+    });
+    return res.status(201).json({ item });
+  } catch (err) {
+    if (err.status === 503) {
+      return res.status(503).json({
+        error: 'Service Unavailable',
+        message: 'No se pudo persistir el aporte en PostgreSQL; intenta más tarde.',
+      });
+    }
+    throw err;
+  }
 };
 
 exports.aiGuide = async (req, res) => {
-  const body = req.body && typeof req.body === 'object' ? req.body : {};
-  const question = String(body.question || '').trim();
+  if (!isPlainJsonObject(req.body)) {
+    return res.status(400).json({
+      error: 'Validation Error',
+      message: 'El cuerpo JSON debe ser un objeto válido.',
+    });
+  }
+  const body = req.body;
+  const question = typeof body.question === 'string' ? body.question.trim() : '';
   if (question.length < 2 || question.length > 500) {
     return res.status(400).json({
       error: 'Validation Error',
@@ -418,7 +495,7 @@ exports.aiGuide = async (req, res) => {
     });
   }
 
-  const lang = String(body.lang || req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+  const lang = resolveLang(req, body.lang !== undefined ? body.lang : req.query.lang);
   const { artworks, translations } = await loadCatalogData();
   const precolumbian = artworks
     .filter((a) => a.is_precolumbian !== false)
@@ -426,9 +503,9 @@ exports.aiGuide = async (req, res) => {
   const result = await askCuratorialGuide(
     {
       question,
-      artworkId: body.artworkId,
-      museum: body.museum,
-      region: body.region,
+      artworkId: asScalarQueryString(body.artworkId) || undefined,
+      museum: asScalarQueryString(body.museum) || undefined,
+      region: asScalarQueryString(body.region) || undefined,
       lang,
     },
     precolumbian
@@ -447,7 +524,7 @@ exports.docsHtml = (req, res) => {
 // ─── Endpoints heredados endurecidos y con fallback ──────────────────────────
 
 exports.obtenerTodos = async (req, res) => {
-  const lang = String(req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
+  const lang = resolveLang(req);
   const { artworks, collections, translations } = await loadCatalogData();
   const filtered = filterAndSortArtworks(artworks, req.query, collections)
     .map((a) => localizeArtwork(a, lang, translations?.objectTranslations));
@@ -460,7 +537,8 @@ exports.obtenerTodos = async (req, res) => {
 };
 
 exports.obtenerPorAnio = async (req, res) => {
-  const year = Number(req.params.year);
+  const rawYear = String(req.params.year || '').trim();
+  const year = /^-?\d+$/.test(rawYear) ? Number(rawYear) : NaN;
   const maxYear = new Date().getFullYear();
   if (!Number.isInteger(year) || year < -5000 || year > maxYear) {
     return res.status(400).json({ message: `Año inválido (debe ser entero entre -5000 y ${maxYear})` });
@@ -486,7 +564,7 @@ exports.obtenerDesconocidos = async (req, res) => {
 };
 
 exports.buscar = async (req, res) => {
-  const q = String(req.query.q || '').trim().slice(0, 120);
+  const q = asScalarQueryString(req.query.q).trim().slice(0, 120);
   if (!q) return res.json({ total: 0, archivos: [] });
   const { artworks, collections } = await loadCatalogData();
   const filtrados = filterAndSortArtworks(artworks, { ...req.query, q }, collections);
@@ -531,15 +609,27 @@ exports.checkUrls = async (req, res) => {
       message: 'Endpoint administrativo deshabilitado hasta configurar ADMIN_TOKEN.',
     });
   }
-  const provided =
-    req.get('x-admin-token') ||
-    (req.get('authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (process.env.NODE_ENV === 'production' && expectedToken.length < 32) {
+    return res.status(403).json({
+      error: 'Forbidden',
+      message: 'ADMIN_TOKEN debe tener al menos 32 caracteres en producción.',
+    });
+  }
+  const authHeader = req.get('authorization') || '';
+  const bearer = /^Bearer\s+/i.test(authHeader) ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+  const provided = req.get('x-admin-token') || bearer;
   if (!safeTimingEqual(provided, expectedToken)) {
     return res.status(401).json({ error: 'Unauthorized', message: 'ADMIN_TOKEN inválido o ausente.' });
   }
 
   const { artworks } = await loadCatalogData();
-  const sample = artworks.slice(0, 100);
+  const activeArtworks = artworks.filter((a) => a.is_precolumbian !== false);
+  const offset = Math.max(0, parseInt(asScalarQueryString(req.query.offset), 10) || 0);
+  const reqLimit = parseInt(asScalarQueryString(req.query.limit), 10);
+  const limit = Number.isFinite(reqLimit) && reqLimit > 0
+    ? Math.min(activeArtworks.length, reqLimit)
+    : activeArtworks.length;
+  const sample = activeArtworks.slice(offset, offset + limit);
   const results = [];
   let idx = 0;
   async function worker() {
@@ -554,7 +644,9 @@ exports.checkUrls = async (req, res) => {
       const timer = setTimeout(() => ctrl.abort(), 8_000);
       try {
         const resp = await fetch(validation.url, { method: 'HEAD', redirect: 'manual', signal: ctrl.signal });
-        results.push({ id: art.id, url: validation.url, status: resp.status, ok: resp.ok });
+        const isRedirect = [301, 302, 303, 307, 308].includes(resp.status) && Boolean(resp.headers.get('location'));
+        const ok = (resp.status >= 200 && resp.status < 300) || isRedirect;
+        results.push({ id: art.id, url: validation.url, status: resp.status, ok, ...(isRedirect ? { redirected: true } : {}) });
       } catch (err) {
         results.push({ id: art.id, url: validation.url, status: 'ERROR', ok: false, error: err.message });
       } finally {
@@ -567,6 +659,8 @@ exports.checkUrls = async (req, res) => {
   const invalid = results.filter((r) => !r.ok);
   return res.json({
     generated: new Date().toISOString(),
+    total_catalog: activeArtworks.length,
+    offset,
     total: results.length,
     valid: valid.length,
     invalid: invalid.length,

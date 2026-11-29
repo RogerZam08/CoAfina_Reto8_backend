@@ -66,7 +66,8 @@ CREATE TABLE IF NOT EXISTS objetos (
   license               VARCHAR(100),
   is_precolumbian       BOOLEAN NOT NULL DEFAULT TRUE,
   estilo_cultura_source TEXT NOT NULL DEFAULT 'legacy',
-  lugar_origen_source   TEXT NOT NULL DEFAULT 'legacy'
+  lugar_origen_source   TEXT NOT NULL DEFAULT 'legacy',
+  descripcion           TEXT
 );
 
 ALTER TABLE objetos ADD COLUMN IF NOT EXISTS coleccion_id INT REFERENCES colecciones(id) ON DELETE RESTRICT;
@@ -84,6 +85,7 @@ ALTER TABLE objetos ADD COLUMN IF NOT EXISTS wikidata_qid VARCHAR(32);
 ALTER TABLE objetos ADD COLUMN IF NOT EXISTS license VARCHAR(100);
 ALTER TABLE objetos ADD COLUMN IF NOT EXISTS is_precolumbian BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE objetos ADD COLUMN IF NOT EXISTS titulo_es VARCHAR(512);
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS descripcion TEXT;
 
 CREATE TABLE IF NOT EXISTS aportes_comunitarios (
   id                  BIGSERIAL PRIMARY KEY,
@@ -100,13 +102,24 @@ CREATE TABLE IF NOT EXISTS aportes_comunitarios (
 );
 
 CREATE TABLE IF NOT EXISTS coleccion_traducciones (
-  id            SERIAL PRIMARY KEY,
-  coleccion_id  INT NOT NULL REFERENCES colecciones(id) ON DELETE CASCADE,
-  idioma        VARCHAR(10) NOT NULL,
-  nombre        TEXT NOT NULL,
-  descripcion   TEXT,
+  id             SERIAL PRIMARY KEY,
+  coleccion_id   INT NOT NULL REFERENCES colecciones(id) ON DELETE CASCADE,
+  idioma         VARCHAR(10) NOT NULL,
+  nombre         TEXT NOT NULL,
+  descripcion    TEXT,
+  source_hash    CHAR(64),
+  proveedor      VARCHAR(50),
+  estado         VARCHAR(20) NOT NULL DEFAULT 'automatica'
+    CHECK (estado IN ('automatica', 'revisada')),
+  actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (coleccion_id, idioma)
 );
+
+ALTER TABLE coleccion_traducciones ADD COLUMN IF NOT EXISTS source_hash CHAR(64);
+ALTER TABLE coleccion_traducciones ADD COLUMN IF NOT EXISTS proveedor VARCHAR(50);
+ALTER TABLE coleccion_traducciones ADD COLUMN IF NOT EXISTS estado VARCHAR(20) NOT NULL DEFAULT 'automatica'
+  CHECK (estado IN ('automatica', 'revisada'));
+ALTER TABLE coleccion_traducciones ADD COLUMN IF NOT EXISTS actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now();
 
 CREATE TABLE IF NOT EXISTS objeto_traducciones (
   id               BIGSERIAL PRIMARY KEY,
@@ -118,8 +131,21 @@ CREATE TABLE IF NOT EXISTS objeto_traducciones (
   tipo_objeto      VARCHAR(255),
   material_tecnica TEXT,
   descripcion      TEXT,
+  source_hash      CHAR(64),
+  proveedor        VARCHAR(50),
+  estado           VARCHAR(20) NOT NULL DEFAULT 'automatica'
+    CHECK (estado IN ('automatica', 'revisada')),
+  actualizado_en   TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (objeto_id, idioma)
 );
+
+ALTER TABLE objeto_traducciones ADD COLUMN IF NOT EXISTS source_hash CHAR(64);
+ALTER TABLE objeto_traducciones ADD COLUMN IF NOT EXISTS proveedor VARCHAR(50);
+ALTER TABLE objeto_traducciones ADD COLUMN IF NOT EXISTS estado VARCHAR(20) NOT NULL DEFAULT 'automatica'
+  CHECK (estado IN ('automatica', 'revisada'));
+ALTER TABLE objeto_traducciones ADD COLUMN IF NOT EXISTS actualizado_en TIMESTAMPTZ NOT NULL DEFAULT now();
+
+CREATE INDEX IF NOT EXISTS idx_objeto_traducciones_idioma ON objeto_traducciones(idioma);
 
 -- Sincronización segura y sin duplicados de las 4 colecciones / 3 vías
 DO $$
@@ -296,6 +322,7 @@ CREATE INDEX IF NOT EXISTS idx_lugar ON objetos(lugar_origen);
 CREATE INDEX IF NOT EXISTS idx_cultura ON objetos(estilo_cultura);
 CREATE INDEX IF NOT EXISTS idx_objetos_coleccion_id ON objetos(coleccion_id);
 CREATE INDEX IF NOT EXISTS idx_objetos_precolumbian ON objetos(is_precolumbian);
+CREATE INDEX IF NOT EXISTS idx_objetos_catalogo_active ON objetos (coleccion_id, id) WHERE is_precolumbian IS NOT FALSE;
 CREATE INDEX IF NOT EXISTS idx_aportes_objeto_id ON aportes_comunitarios(objeto_id);
 CREATE INDEX IF NOT EXISTS idx_aportes_artwork_ext_id ON aportes_comunitarios(artwork_external_id);
 

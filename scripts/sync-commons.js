@@ -2,12 +2,13 @@
 'use strict';
 
 const db = require('../config/db');
+const { normalizeCulture } = require('../lib/cultures');
 const { getCoordinatesForRegion } = require('../lib/geography');
 const { repairWikimediaUrl } = require('../lib/wikimedia-url');
 
 const API_URL = 'https://commons.wikimedia.org/w/api.php';
 const WIKIDATA_API_URL = 'https://www.wikidata.org/w/api.php';
-const USER_AGENT = 'AMATOHTLI-sync/1.1 (hackathon-coafina)';
+const USER_AGENT = 'AMATOHTLI-sync/2.0 (hackathon-coafina)';
 const BATCH_SIZE = 50;
 const THUMB_WIDTH = 800;
 const MAX_RETRIES = 4;
@@ -15,6 +16,18 @@ const BASE_DELAY_MS = 1500;
 const TIMEOUT_MS = 20_000;
 
 const UNIT_MAP = { Q174728: 'cm', Q11573: 'm', Q174789: 'mm' };
+
+const VARCHAR_255_FIELDS = [
+  'titulo',
+  'lugar_origen',
+  'estilo_cultura',
+  'fecha',
+  'tipo_objeto',
+  'material_tecnica',
+  'dimensiones',
+  'creditos',
+  'url_objeto',
+];
 
 const PLACE_RULES = [
   [/\bper[uú]\b/i, 'Perú'],
@@ -30,7 +43,7 @@ const PLACE_RULES = [
 ];
 
 const CULTURE_RULES = [
-  [/\bnazca\b/i, 'Nazca'],
+  [/\bnazca\b|\bnasca\b/i, 'Cultura Nazca'],
   [/\bmaya[n]?\b/i, 'Maya'],
   [/\b[iy]nca\b|\binka\b/i, 'Inca'],
   [/\bmoche\b/i, 'Moche'],
@@ -41,8 +54,8 @@ const CULTURE_RULES = [
   [/\bolmec[a]?\b/i, 'Olmeca'],
   [/\bchim[uú]\b/i, 'Chimú'],
   [/\bchav[ií]n\b/i, 'Chavín'],
-  [/\bparacas\b/i, 'Paracas'],
-  [/\bwari\b|\bhuari\b/i, 'Huari'],
+  [/\bparacas\b/i, 'Cultura Paracas'],
+  [/\bwari\b|\bhuari\b/i, 'Cultura Huari'],
   [/\btiwanaku\b/i, 'Tiwanaku'],
   [/\btairona\b/i, 'Tairona'],
   [/\bquimbaya\b/i, 'Quimbaya'],
@@ -50,9 +63,11 @@ const CULTURE_RULES = [
   [/\bcolima\b/i, 'Colima'],
   [/\bjalisco\b/i, 'Jalisco'],
   [/\bnayarit\b/i, 'Nayarit'],
-  [/\bveracruz\b/i, 'Veracruz'],
+  [/\bveracruz\b/i, 'Cultura Veracruz'],
   [/\btoltec[a]?\b/i, 'Tolteca'],
   [/\bnicoya\b/i, 'Nicoya'],
+  [/\bcocl[eé]\b/i, 'Coclé'],
+  [/\bsic[aá]n\b|\blambayeque\b/i, 'Cultura Sicán'],
 ];
 
 const TYPE_RULES = [
@@ -81,29 +96,52 @@ const MATERIAL_RULES = [
   [/\bbone\b|hueso/i, 'Hueso'],
 ];
 
-function parseArgs(argv) {
-  const args = { category: null, dryRun: false, limit: null };
-  for (let i = 2; i < argv.length; i++) {
-    if (argv[i] === '--category') args.category = argv[++i];
-    else if (argv[i] === '--dry-run') args.dryRun = true;
-    else if (argv[i] === '--limit') args.limit = Number(argv[++i]);
-    else if (argv[i] === '--help' || argv[i] === '-h') {
-      console.log('Uso: node scripts/sync-commons.js --category "Category:..." [--dry-run] [--limit N]');
-      process.exit(0);
+const SAFE_CATEGORY_RE = /^Category:[^\r\n\0]{1,200}$/;
+
+function parseArgs(argv = process.argv) {
+  const args = { category: null, dryRun: false, limit: null, help: false };
+  for (let i = 2; i < argv.length; i += 1) {
+    const token = argv[i];
+    if (token === '--category') {
+      args.category = typeof argv[i + 1] === 'string' ? argv[i + 1].trim() : null;
+      i += 1;
+    } else if (token === '--dry-run') {
+      args.dryRun = true;
+    } else if (token === '--limit') {
+      const parsed = Number(argv[i + 1]);
+      i += 1;
+      if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > 5000) {
+        throw new Error('--limit debe ser un entero positivo entre 1 y 5000');
+      }
+      args.limit = parsed;
+    } else if (token === '--help' || token === '-h') {
+      args.help = true;
     } else {
-      console.error(`Argumento desconocido: ${argv[i]}`);
-      process.exit(1);
+      throw new Error(`Argumento desconocido: ${token}`);
     }
   }
-  if (!args.category || !args.category.startsWith('Category:')) {
-    console.error('Falta --category "Category:..."');
-    process.exit(1);
+  if (args.help) return args;
+  if (!args.category || !SAFE_CATEGORY_RE.test(args.category)) {
+    throw new Error('Falta o es inválido --category "Category:..."');
   }
   return args;
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-const trunc = (val, max) => (val ? String(val).slice(0, max) : null);
+const trunc = (val, max) => (val == null ? null : String(val).slice(0, max));
+
+function clampSyncFields(item) {
+  const out = { ...item };
+  for (const field of VARCHAR_255_FIELDS) {
+    if (typeof out[field] === 'string' && out[field].length > 255) {
+      out[field] = out[field].slice(0, 255);
+    }
+  }
+  if (typeof out.numero_inventario === 'string' && out.numero_inventario.length > 100) {
+    out.numero_inventario = out.numero_inventario.slice(0, 100);
+  }
+  return out;
+}
 
 function stripHtml(val) {
   if (!val) return null;
@@ -144,7 +182,7 @@ function extractWikitextField(wikitext, names) {
 
 async function fetchJsonWithRetry(baseUrl, params) {
   const url = `${baseUrl}?${new URLSearchParams({ format: 'json', ...params })}`;
-  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt += 1) {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
     try {
@@ -314,11 +352,11 @@ function extractDimensions(entity) {
   return parts.length ? parts.join(', ') : null;
 }
 
-async function enrichWithWikidata(items) {
+async function enrichWithWikidata(items, fetchEntitiesFn = fetchWikidataEntities) {
   const qids = items.map(i => i.wikidataQid).filter(Boolean);
   if (!qids.length) return items;
 
-  const artworkEntities = await fetchWikidataEntities(qids);
+  const artworkEntities = await fetchEntitiesFn(qids);
   const refIds = new Set();
   for (const qid of qids) {
     const ent = artworkEntities[qid];
@@ -328,7 +366,7 @@ async function enrichWithWikidata(items) {
     }
   }
 
-  const refEntities = await fetchWikidataEntities([...refIds]);
+  const refEntities = refIds.size ? await fetchEntitiesFn([...refIds]) : {};
 
   return items.map(item => {
     const ent = item.wikidataQid ? artworkEntities[item.wikidataQid] : null;
@@ -338,7 +376,8 @@ async function enrichWithWikidata(items) {
     const placeLabels = placeIds.map(id => getLabel(refEntities[id])).filter(Boolean);
     const lugar_origen = placeLabels.length ? [...new Set(placeLabels)].join(', ') : null;
 
-    let lat = null, lon = null;
+    let lat = null;
+    let lon = null;
     const placeCandidates = placeIds
       .map(id => {
         const pe = refEntities[id];
@@ -360,23 +399,430 @@ async function enrichWithWikidata(items) {
       ...getClaimIds(ent, 'P2079').map(id => getLabel(refEntities[id])),
     ].filter(Boolean);
     const url_objeto = ent?.claims?.P973?.[0]?.mainsnak?.datavalue?.value || null;
+    const invRaw = ent?.claims?.P217?.[0]?.mainsnak?.datavalue?.value;
+    const numero_inventario =
+      typeof invRaw === 'string' && /^\d{4}\.\d+(?:\.\d+)?$/.test(invRaw.trim())
+        ? invRaw.trim()
+        : null;
 
+    const wikidataCulture = normalizeCulture(cultura.length ? cultura.join(', ') : null);
     return {
       ...item,
-      lugar_origen,
-      lat,
-      lon,
-      estilo_cultura: cultura.length ? cultura.join(', ') : null,
-      tipo_objeto: tipos.length ? tipos[0] : null,
-      material_tecnica: materiales.length ? [...new Set(materiales)].join(', ') : null,
-      fecha: extractFecha(ent),
-      dimensiones: extractDimensions(ent),
-      url_objeto,
+      lugar_origen: item.lugar_origen || lugar_origen,
+      lat: item.lat ?? lat,
+      lon: item.lon ?? lon,
+      estilo_cultura: normalizeCulture(item.estilo_cultura) || wikidataCulture,
+      tipo_objeto: item.tipo_objeto || (tipos.length ? tipos[0] : null),
+      material_tecnica: item.material_tecnica || (materiales.length ? [...new Set(materiales)].join(', ') : null),
+      fecha: item.fecha || extractFecha(ent),
+      dimensiones: item.dimensiones || extractDimensions(ent),
+      url_objeto: item.url_objeto || url_objeto,
+      numero_inventario: item.numero_inventario || numero_inventario,
     };
   });
 }
 
-function applyCommonsFallbacks(items) {
+// ── Wikitext {{Artwork}} / {{Information}} Parsers ──────────────────────────
+
+function extractBlockByName(wikitext, templateName) {
+  if (!wikitext) return null;
+  const re = new RegExp(`\\{\\{\\s*${templateName}\\b`, 'i');
+  const start = wikitext.search(re);
+  if (start < 0) return null;
+  let depth = 0;
+  for (let i = start; i < wikitext.length - 1; i += 1) {
+    if (wikitext[i] === '{' && wikitext[i + 1] === '{') {
+      depth += 1;
+      i += 1;
+    } else if (wikitext[i] === '}' && wikitext[i + 1] === '}') {
+      depth -= 1;
+      i += 1;
+      if (depth === 0) return wikitext.slice(start, i + 1);
+    }
+  }
+  return null;
+}
+
+function splitTopLevel(str, sep) {
+  const parts = [];
+  let depthT = 0;
+  let depthL = 0;
+  let cur = '';
+  for (let i = 0; i < str.length; i += 1) {
+    const two = str.slice(i, i + 2);
+    if (two === '{{') { depthT += 1; cur += two; i += 1; continue; }
+    if (two === '}}') { depthT = Math.max(0, depthT - 1); cur += two; i += 1; continue; }
+    if (two === '[[') { depthL += 1; cur += two; i += 1; continue; }
+    if (two === ']]') { depthL = Math.max(0, depthL - 1); cur += two; i += 1; continue; }
+    if (str[i] === sep && depthT === 0 && depthL === 0) {
+      parts.push(cur);
+      cur = '';
+      continue;
+    }
+    cur += str[i];
+  }
+  parts.push(cur);
+  return parts;
+}
+
+function indexOfTopLevelEquals(str) {
+  let depthT = 0;
+  let depthL = 0;
+  for (let i = 0; i < str.length; i += 1) {
+    const two = str.slice(i, i + 2);
+    if (two === '{{') { depthT += 1; i += 1; continue; }
+    if (two === '}}') { depthT = Math.max(0, depthT - 1); i += 1; continue; }
+    if (two === '[[') { depthL += 1; i += 1; continue; }
+    if (two === ']]') { depthL = Math.max(0, depthL - 1); i += 1; continue; }
+    if (str[i] === '=' && depthT === 0 && depthL === 0) return i;
+  }
+  return -1;
+}
+
+function parseTemplateParamsGeneric(block, templateName) {
+  const re = new RegExp(`^\\{\\{\\s*${templateName}\\b`, 'i');
+  const inner = block.replace(re, '').replace(/\}\}\s*$/, '');
+  const params = {};
+  for (const part of splitTopLevel(inner, '|')) {
+    const eq = indexOfTopLevelEquals(part);
+    if (eq < 0) continue;
+    const key = part.slice(0, eq).trim().toLowerCase();
+    const value = part.slice(eq + 1).trim();
+    if (key) params[key] = value;
+  }
+  return params;
+}
+
+function stripWikiComments(s) {
+  return (s || '')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<br\s*\/?>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&aacute;/gi, 'á').replace(/&eacute;/gi, 'é').replace(/&iacute;/gi, 'í')
+    .replace(/&oacute;/gi, 'ó').replace(/&uacute;/gi, 'ú').replace(/&ntilde;/gi, 'ñ')
+    .replace(/&Aacute;/g, 'Á').replace(/&Eacute;/g, 'É').replace(/&Iacute;/g, 'Í')
+    .replace(/&Oacute;/g, 'Ó').replace(/&Uacute;/g, 'Ú').replace(/&Ntilde;/g, 'Ñ')
+    .replace(/&amp;/gi, '&').replace(/&quot;/gi, '"').replace(/&apos;/gi, "'")
+    .replace(/&#(\d+);/g, (_, n) => {
+      try { return String.fromCharCode(parseInt(n, 10)); } catch { return ''; }
+    })
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function cleanWikiValue(raw) {
+  if (!raw) return null;
+  let s = stripWikiComments(raw);
+  s = s.replace(/\{\{\s*en\s*\|[^}]*?\}\}/gi, (m) => {
+    const inner = m.replace(/^\{\{\s*en\s*\|/i, '').replace(/\}\}$/, '');
+    const eq = inner.indexOf('=');
+    return eq >= 0 ? inner.slice(eq + 1) : inner;
+  });
+  s = s.replace(/\{\{\s*other date\s*\|([^}]*)\}\}/gi, (_, inner) => {
+    const parts = inner.split('|').map(x => x.trim()).filter(Boolean);
+    const nums = parts.filter(x => /^\d{1,4}$/.test(x));
+    const words = parts.filter(x => !/^\d{1,4}$/.test(x));
+    const prefix = words.join(' ').replace(/^~$/, 'circa').replace(/^c\.?$/i, 'circa');
+    if (nums.length >= 2) return `${prefix} ${nums[0]}-${nums[1]}`.trim();
+    if (nums.length === 1 && /century/i.test(prefix)) {
+      const n = parseInt(nums[0], 10);
+      const suffix = n % 10 === 1 && n % 100 !== 11 ? 'st'
+        : n % 10 === 2 && n % 100 !== 12 ? 'nd'
+        : n % 10 === 3 && n % 100 !== 13 ? 'rd'
+        : 'th';
+      return `${n}${suffix} century`;
+    }
+    return [...words, ...nums].join(' ');
+  });
+  s = s.replace(/\{\{\s*size\s*\|([^}]*)\}\}/gi, (_, inner) => {
+    const p = inner.split('|').map(x => x.trim());
+    const unit = p[0] || '';
+    return p.slice(1).join(' × ') + (unit ? ` ${unit}` : '');
+  });
+  s = s.replace(/\{\{\s*Technique\s*\|([^}]*)\}\}/gi, (_, inner) => {
+    const p = inner.split('|').map(x => x.trim()).filter(Boolean);
+    return p.length > 1 ? `${p[p.length - 1]}, ${p.slice(0, -1).join(', ')}` : (p[0] || '');
+  });
+  s = s.replace(/\{\{\s*institution\s*:\s*([^}]*)\}\}/gi, (_, inner) => inner.trim());
+  s = s.replace(/\{\{[^{}]*\}\}/g, ' ');
+  s = s.replace(/\[\[\s*(?:File|Archivo|Image|Imagen)\s*:[^\]]*\]\]/gi, ' ');
+  s = s.replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2').replace(/\[\[([^\]]+)\]\]/g, '$1');
+  s = s.replace(/\[https?:\/\/[^\s\]]+\s+([^\]]+)\]/g, '$1').replace(/\[https?:\/\/[^\]]+\]/g, ' ');
+  s = s.replace(/'{2,}/g, '');
+  s = stripWikiComments(s);
+  return s || null;
+}
+
+function parseArtworkDate(raw) {
+  if (!raw) return null;
+  const cleaned = cleanWikiValue(raw);
+  if (!cleaned) return null;
+  if (/millennium|century|\bcentury\b/i.test(cleaned)) return cleaned;
+  const range = cleaned.match(/(\d{1,4})\s*[-–—]\s*(\d{1,4})\s*(B\.?C\.?|BCE|A\.?D\.?|CE)?/i);
+  if (range && /[-–—]/.test(cleaned)) {
+    const eraRaw = (range[3] || '').toUpperCase().replace(/[.\s]/g, '');
+    const era = /BC|BCE/.test(eraRaw) ? 'a. C.' : /AD|CE/.test(eraRaw) ? 'd. C.' : '';
+    return era ? `${range[1]}–${range[2]} ${era}` : `${range[1]}–${range[2]}`;
+  }
+  const m = cleaned.match(/(\d{1,4})/);
+  if (!m) return cleaned;
+  const year = parseInt(m[1], 10);
+  if (year < 10) return null;
+  const isBC = /b\.?\s*c\.?|bce/i.test(cleaned);
+  const era = isBC ? 'a. C.' : 'd. C.';
+  const circa = /circa|ca\.?|c\./i.test(cleaned) ? 'circa ' : '';
+  return `${circa}${year} ${era}`;
+}
+
+function parseArtworkDimensions(raw) {
+  if (!raw) return null;
+  const sizeMatch = raw.match(/\{\{\s*size\s*\|\s*(in|cm|mm|m)\s*\|([^}]*)\}\}/i);
+  if (sizeMatch) {
+    const unit = sizeMatch[1].toLowerCase();
+    const nums = sizeMatch[2].split('|').map(x => parseFloat(x.trim())).filter(n => !Number.isNaN(n));
+    if (!nums.length) return null;
+    const factor = unit === 'in' ? 2.54 : unit === 'mm' ? 0.1 : unit === 'm' ? 100 : 1;
+    const converted = nums.map(n => Math.round(n * factor * 100) / 100);
+    return `${converted.join(' × ')} cm`;
+  }
+  return cleanWikiValue(raw);
+}
+
+function parsePlaceAndCulture(placeRaw, description) {
+  let lugar = null;
+  let cultura = null;
+  const place = placeRaw ? cleanWikiValue(placeRaw) : null;
+  if (place) {
+    const segments = place.split(',').map(x => x.trim()).filter(Boolean);
+    const kept = [];
+    for (const seg of segments) {
+      if (/maya/i.test(seg)) { cultura = 'Maya'; continue; }
+      const knownCulture = seg.match(/\b(Olmec|Aztec|Mexica|Inca|Incan|Chavin|Chavín|Valdivia|Moche|Nazca|Nasca|Wari|Tiahuanaco|Tiwanaku|Teotihuacan|Toltec|Zapotec|Mixtec|Mixteca|Chimu|Chimú|Sican|Sicán|Lambayeque|Conte|Chocholá|Chochola|Jaina|Coclé|Cocle|Nicoya|Colima|Michoacán|Michoacan|Punuk|Mezcala|Mississippian|Micmac|Calima|Yotoco|Sinú|Sinu|Paracas)\b/i);
+      if (knownCulture) { cultura = knownCulture[1]; continue; }
+      const styleMatch = seg.match(/^(.+?)\s+style$/i);
+      if (styleMatch) { cultura = styleMatch[1].trim(); continue; }
+      if (/style|period|classic|postclassic|preclassic|formative|century/i.test(seg)) continue;
+      if (/^\d{2,4}\s*[-–—]\s*\d{2,4}$/.test(seg) || /^\d{2,4}$/.test(seg)) continue;
+      if (/\d{3,4}\s*[-–—]\s*\d{3,4}/.test(seg)) continue;
+      if (/\d{3,4}/.test(seg) && /(a\.?\s*d\.?|b\.?\s*c\.?|century)/i.test(seg)) continue;
+      kept.push(seg);
+    }
+    if (kept.length) lugar = kept.join(', ');
+  }
+  if (!cultura && description) {
+    if (/maya/i.test(description)) cultura = 'Maya';
+    else {
+      const km = description.match(/\b(Olmec|Aztec|Mexica|Inca|Chavin|Chavín|Valdivia|Moche|Nazca|Nasca|Wari|Teotihuacan|Toltec|Zapotec|Mixtec|Chimu|Sican|Lambayeque|Conte|Calima|Yotoco|Cocle|Coclé|Paracas)\b/i);
+      if (km) cultura = km[1];
+    }
+  }
+  if (!lugar && description) {
+    const matches = [...description.matchAll(/from\s+([^.]+?)(?:\.|$)/gi)];
+    if (matches.length) lugar = matches[matches.length - 1][1].trim();
+  }
+  return { lugar, cultura: normalizeCulture(cultura) };
+}
+
+function parseMetDescription(description) {
+  if (!description || !description.includes(';') || description.includes(':')) return {};
+  if (description.length > 120) return {};
+  const parts = description.split(';').map(x => x.trim()).filter(Boolean);
+  if (parts.length < 2 || parts.some(x => x.length > 50)) return {};
+  const out = { estilo_cultura: normalizeCulture(parts[0]) };
+  if (parts[1]) out.tipo_objeto = parts[1];
+  return out;
+}
+
+function parseMappedJsonCulture(wikitext) {
+  if (!wikitext) return {};
+  const m = wikitext.match(/<metadata_mapped_json>([\s\S]*?)<\/metadata_mapped_json>/i);
+  if (!m) return {};
+  try {
+    const json = JSON.parse(m[1].replace(/\\\//g, '/'));
+    const out = {};
+    if (json.Culture) out.estilo_cultura = normalizeCulture(String(json.Culture).trim());
+    if (json.Object_Name) out.tipo_objeto = String(json.Object_Name).trim();
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function parseFilenameMetadata(title) {
+  if (!title) return {};
+  let name = title.replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '').trim();
+  name = name.replace(/\s*-\s*Cleveland Museum of Art$/i, '').replace(/\s*\(\d{6,}\)\s*$/, '').trim();
+  const out = { titulo: name.replace(/_/g, ' ') };
+  const mixedM = name.match(/(\d{3,4})\s*(ac|a\.c\.|bc)\s*[-–]\s*(\d{3,4})\s*(dc|d\.c\.|ad)/i);
+  const rangeM = mixedM ? null : name.match(/(\d{3,4})\s*[-–]\s*(\d{3,4})\s*(ac|dc|a\.c\.|d\.c\.|bc|ad)?/i);
+  const romanM = name.match(/\b([IVX]+)\s*[-–]\s*([IVX]+)\s+secolo/i);
+  if (romanM) out.fecha = `${romanM[1]}–${romanM[2]} siglo`;
+  else if (mixedM) out.fecha = `${mixedM[1]} a. C.–${mixedM[3]} d. C.`;
+  else if (rangeM) {
+    const eraRaw = (rangeM[3] || '').toLowerCase().replace(/[.\s]/g, '');
+    const era = /ac|bc/.test(eraRaw) ? 'a. C.' : /dc|ad/.test(eraRaw) ? 'd. C.' : '';
+    out.fecha = era ? `${rangeM[1]}–${rangeM[2]} ${era}` : `${rangeM[1]}–${rangeM[2]}`;
+  } else {
+    const singleM = name.match(/(\d{3,4})\s*(ac|dc)\b/i);
+    if (singleM) out.fecha = `${singleM[1]} ${/ac/i.test(singleM[2]) ? 'a. C.' : 'd. C.'}`;
+  }
+
+  const normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const cultureRe = /\b(maya|lambayeque|sican|nazca|nasca|inca|calima|yotoco|valdivia|cocle|moche|chavin|aztec|olmec|zapotec|mixtec|toltec|teotihuacan|wari|tiahuanaco|tiwanaku|chimu|paracas|pachacamac|huastec|huaxtec|jaina)\b/i;
+  if (/\bmaya\b/i.test(normalized)) out.estilo_cultura = 'Maya';
+  else {
+    const cm = normalized.match(cultureRe);
+    if (cm) out.estilo_cultura = normalizeCulture(cm[1]);
+  }
+
+  if (/\boro\b|gold/i.test(name)) out.material_tecnica = 'Gold';
+  else if (/plata|silver/i.test(name)) out.material_tecnica = 'Silver';
+  else if (/diorite|diorita/i.test(name)) out.material_tecnica = 'Diorite';
+  else if (/obsidian|obsidiana/i.test(name)) out.material_tecnica = 'Obsidian';
+  else if (/jade|jadeite/i.test(name)) out.material_tecnica = 'Jade';
+  else if (/ceramic|cerámica|terracotta/i.test(name)) out.material_tecnica = 'Ceramic';
+  else if (/stone|piedra|basalt/i.test(name)) out.material_tecnica = 'Stone';
+  else if (/tessil|textil/i.test(name)) out.material_tecnica = 'Textile';
+
+  const firstSeg = name.split(',')[0].trim();
+  if (/^(ecuador|colombia|panama|panamá|peru|perú|mexico|méxico|guatemala|honduras|costa rica|bolivia|chile|venezuela)\b/i.test(firstSeg)) {
+    out.lugar_origen = firstSeg;
+  } else if (/costa del nord|north coast/i.test(name)) out.lugar_origen = 'Peru, North Coast';
+  else if (/costa del sud|south coast/i.test(name)) out.lugar_origen = 'Peru, South Coast';
+  else if (/ande centrali|central andes/i.test(name)) out.lugar_origen = 'Central Andes';
+  else if (/\bmessico\b/i.test(name)) out.lugar_origen = 'Mexico';
+  else if (/\bpachacamac\b/i.test(name)) out.lugar_origen = 'Peru';
+  const mexM = name.match(/\b(Mexico(?:,\s*[^,]+){0,2})/i);
+  if (!out.lugar_origen && mexM) out.lugar_origen = mexM[1].trim();
+  return out;
+}
+
+function parseCategories(wikitext) {
+  if (!wikitext) return {};
+  const cats = [...wikitext.matchAll(/\[\[Category:([^\]|]+)/gi)].map(m => m[1].trim());
+  const out = {};
+  const cultureRe = /\b(Lambayeque|Sicán|Sican|Nazca|Nasca|Inca|Calima|Yotoco|Valdivia|Coclé|Cocle|Moche|Chavin|Chavín|Maya|Aztec|Olmec|Zapotec|Mixtec|Toltec|Teotihuacan|Wari|Tiahuanaco|Tiwanaku|Chimu|Chimú|Nicoya|Colima|Michoacán|Michoacan|Paracas|Pachacamac|Huastec|Huaxtec)\b/i;
+  for (const c of cats) {
+    if (!out.estilo_cultura) {
+      const m = c.match(cultureRe);
+      if (m) out.estilo_cultura = normalizeCulture(m[1]);
+    }
+    if (!out.lugar_origen) {
+      const pm = c.match(/^Pre-Columbian art of (.+)$/i);
+      if (pm) out.lugar_origen = pm[1].trim();
+    }
+    if (!out.material_tecnica) {
+      if (/gold|oro|golden/i.test(c)) out.material_tecnica = 'Gold';
+      else if (/silver|plata/i.test(c)) out.material_tecnica = 'Silver';
+      else if (/obsidian/i.test(c)) out.material_tecnica = 'Obsidian';
+      else if (/jade/i.test(c)) out.material_tecnica = 'Jade';
+      else if (/ceramic|terracotta|earthenware/i.test(c)) out.material_tecnica = 'Ceramic';
+      else if (/basalt|stone/i.test(c)) out.material_tecnica = 'Stone';
+      else if (/textile/i.test(c)) out.material_tecnica = 'Textile';
+    }
+  }
+  return out;
+}
+
+function parseInformation(wikitext) {
+  const block = extractBlockByName(wikitext, 'Information');
+  if (!block) return null;
+  const p = parseTemplateParamsGeneric(block, 'Information');
+  const get = (k) => (p[k] !== undefined && p[k] !== '' ? p[k] : null);
+  const rawDesc = get('description') || '';
+  const description = cleanWikiValue(rawDesc);
+  const out = {
+    titulo: null,
+    descripcion: description,
+    fecha: null,
+    material_tecnica: null,
+    dimensiones: null,
+    creditos: null,
+    autor: cleanWikiValue(get('author')),
+    numero_inventario: null,
+    url_objeto: null,
+    lugar_origen: null,
+    estilo_cultura: null,
+    tipo_objeto: null,
+  };
+
+  const descText = rawDesc.replace(/\{\{\s*en\s*\|[^}]*?\}\}/gi, (m) => {
+    const inner = m.replace(/^\{\{\s*en\s*\|/i, '').replace(/\}\}$/, '');
+    const eq = inner.indexOf('=');
+    return eq >= 0 ? inner.slice(eq + 1) : inner;
+  });
+  for (const line of descText.split(/\n/).map(l => l.trim()).filter(Boolean)) {
+    const acc = line.match(/^(AC)?(\d{4}\.\d+(?:\.\d+)?)$/i);
+    if (acc && !out.numero_inventario) { out.numero_inventario = line.toUpperCase(); continue; }
+    if (/^(?:accession\s*#|location\s*:|team\s*:)/i.test(line)) continue;
+    if (/^gift of/i.test(line)) { out.creditos = cleanWikiValue(line); continue; }
+    if (/^\d{4}\s*[-–—]?\s*\d{0,4}\s*(bc|bce|ad|ce)?$/i.test(line) || /,\s*\d{3,4}\s*[-–—]?\s*\d{0,4}\s*(bc|bce)?$/i.test(line)) {
+      const parts = line.split(',');
+      if (parts.length > 1) {
+        out.titulo = cleanWikiValue(parts.slice(0, -1).join(','));
+        out.fecha = parseArtworkDate(parts[parts.length - 1]);
+      } else {
+        out.fecha = parseArtworkDate(line);
+      }
+      continue;
+    }
+    if (!out.lugar_origen && line.length < 120 && /,/.test(line) && /mexico|guerrero|olmec|maya|aztec|inca|peru|ecuador|guatemala|honduras|belize/i.test(line)) {
+      const { lugar, cultura } = parsePlaceAndCulture(line, description);
+      out.lugar_origen = lugar || line;
+      out.estilo_cultura = cultura;
+      continue;
+    }
+    if (!out.material_tecnica && /^[A-Z][a-z]+(?:ite|e|a)?$/.test(line) && line.length < 30) {
+      out.material_tecnica = cleanWikiValue(line);
+    }
+  }
+  if (!out.titulo) out.titulo = cleanWikiValue(get('title'));
+  return out;
+}
+
+function parseArtwork(wikitext) {
+  const block = extractBlockByName(wikitext, 'Artwork');
+  if (!block) return parseInformation(wikitext);
+  const p = parseTemplateParamsGeneric(block, 'Artwork');
+  const get = (k) => (p[k] !== undefined && p[k] !== '' ? p[k] : null);
+
+  const description = cleanWikiValue(get('description'));
+  const title = cleanWikiValue(get('title'));
+  const date = parseArtworkDate(get('date'));
+  const medium = cleanWikiValue(get('medium'));
+  const dimensions = parseArtworkDimensions(get('dimensions'));
+  const institution = cleanWikiValue(get('institution'));
+  const creditLine = cleanWikiValue(get('credit line'));
+  const accession = cleanWikiValue(get('accession number'));
+  const sourceRaw = get('source');
+  const sourceUrl = (() => {
+    if (!sourceRaw) return null;
+    const m = sourceRaw.match(/https?:\/\/[^\s\]}{]+/);
+    return m ? m[0] : null;
+  })();
+  const sourceName = sourceUrl ? null : cleanWikiValue(sourceRaw);
+  const author = cleanWikiValue(get('artist') || get('author'));
+  const { lugar, cultura } = parsePlaceAndCulture(get('place of creation'), description);
+  const met = parseMetDescription(description);
+  const mapped = parseMappedJsonCulture(wikitext);
+
+  return {
+    titulo: title || null,
+    descripcion: description || null,
+    fecha: date,
+    material_tecnica: medium || null,
+    dimensiones: dimensions || null,
+    creditos: creditLine || institution || sourceName || null,
+    autor: author,
+    numero_inventario: accession && /^(AC)?\d{4}\.\d+(?:\.\d+)?$/i.test(accession) ? accession.toUpperCase() : (accession || null),
+    url_objeto: sourceUrl,
+    lugar_origen: lugar || null,
+    estilo_cultura: normalizeCulture(cultura || met.estilo_cultura || mapped.estilo_cultura || null),
+    tipo_objeto: met.tipo_objeto || mapped.tipo_objeto || null,
+  };
+}
+
+function enrichWithCommonsArtwork(items) {
   return items.map(item => {
     const textBlob = [item.title, item.extDescription, item.extCategories].filter(Boolean).join(' ');
     const wtInv = extractWikitextField(item.wikitext, ['accession number', 'inventory number']);
@@ -384,54 +830,97 @@ function applyCommonsFallbacks(items) {
     const wtMedium = extractWikitextField(item.wikitext, ['medium']);
     const wtDim = extractWikitextField(item.wikitext, ['dimensions']);
 
-    const lugar_origen = item.lugar_origen || matchFirst(textBlob, PLACE_RULES);
-    const estilo_cultura = item.estilo_cultura || matchFirst(textBlob, CULTURE_RULES);
-    const tipo_objeto = item.tipo_objeto || matchFirst(textBlob, TYPE_RULES);
-    const material_tecnica = item.material_tecnica || wtMedium || matchAll(textBlob, MATERIAL_RULES);
-    const fecha = item.fecha || item.extDate || wtDate || null;
-    const dimensiones = item.dimensiones || wtDim || null;
-    const url_objeto = item.url_objeto || item.descriptionurl || null;
-    const creditos = item.extCredit || null;
-    const otras_denominaciones = item.extDescription || null;
+    let art = parseArtwork(item.wikitext);
+    const fileMeta = parseFilenameMetadata(item.title);
+    const catMeta = parseCategories(item.wikitext);
+    if (!art) {
+      art = {
+        titulo: fileMeta.titulo || null,
+        descripcion: item.extDescription || null,
+        fecha: fileMeta.fecha || item.extDate || wtDate || null,
+        material_tecnica: fileMeta.material_tecnica || catMeta.material_tecnica || wtMedium || matchAll(textBlob, MATERIAL_RULES),
+        dimensiones: wtDim || null,
+        creditos: item.extCredit || null,
+        autor: null,
+        numero_inventario: wtInv || null,
+        url_objeto: item.descriptionurl || null,
+        lugar_origen: fileMeta.lugar_origen || catMeta.lugar_origen || matchFirst(textBlob, PLACE_RULES),
+        estilo_cultura: fileMeta.estilo_cultura || catMeta.estilo_cultura || matchFirst(textBlob, CULTURE_RULES),
+        tipo_objeto: matchFirst(textBlob, TYPE_RULES),
+      };
+    } else {
+      if (!art.titulo) art.titulo = fileMeta.titulo;
+      if (!art.fecha) art.fecha = fileMeta.fecha || item.extDate || wtDate;
+      if (!art.material_tecnica) art.material_tecnica = fileMeta.material_tecnica || catMeta.material_tecnica || wtMedium || matchAll(textBlob, MATERIAL_RULES);
+      if (!art.dimensiones) art.dimensiones = wtDim;
+      if (!art.creditos) art.creditos = item.extCredit;
+      if (!art.lugar_origen) art.lugar_origen = fileMeta.lugar_origen || catMeta.lugar_origen || matchFirst(textBlob, PLACE_RULES);
+      if (!art.estilo_cultura) art.estilo_cultura = fileMeta.estilo_cultura || catMeta.estilo_cultura || matchFirst(textBlob, CULTURE_RULES);
+      if (!art.tipo_objeto) art.tipo_objeto = matchFirst(textBlob, TYPE_RULES);
+      if (!art.numero_inventario && wtInv) art.numero_inventario = wtInv;
+      if (!art.url_objeto && item.descriptionurl) art.url_objeto = item.descriptionurl;
+    }
 
-    let lat = item.lat ?? null;
-    let lon = item.lon ?? null;
-    if (lat == null || lon == null) {
-      const coords = getCoordinatesForRegion(lugar_origen, estilo_cultura);
-      if (Array.isArray(coords) && coords.length === 2) {
-        lon = coords[0];
-        lat = coords[1];
+    const merged = { ...item };
+    const fill = (key, value, sourceKey) => {
+      if (value && !merged[key]) {
+        merged[key] = value;
+        if (sourceKey) merged[sourceKey] = 'commons';
+      }
+    };
+    fill('titulo', art.titulo);
+    fill('descripcion', art.descripcion || item.extDescription);
+    fill('fecha', art.fecha);
+    fill('material_tecnica', art.material_tecnica);
+    fill('dimensiones', art.dimensiones);
+    fill('creditos', art.creditos);
+    fill('autor', art.autor);
+    fill('numero_inventario', art.numero_inventario);
+    fill('url_objeto', art.url_objeto);
+    fill('lugar_origen', art.lugar_origen, 'lugar_origen_source');
+    fill('estilo_cultura', normalizeCulture(art.estilo_cultura), 'estilo_cultura_source');
+    fill('tipo_objeto', art.tipo_objeto);
+
+    // Normaliza accessions truncadas usando la URL oficial del museo (p. ej. "1996.4" -> "1996.400")
+    if (merged.url_objeto) {
+      const um = merged.url_objeto.match(/(\d{4}\.\d+(?:\.\d+)?)/);
+      if (um) {
+        const urlAcc = um[1];
+        if (!merged.numero_inventario) merged.numero_inventario = urlAcc;
+        else if (urlAcc.length > merged.numero_inventario.length && urlAcc.startsWith(merged.numero_inventario)) {
+          merged.numero_inventario = urlAcc;
+        }
       }
     }
 
-    return {
-      ...item,
-      wikitextInventory: wtInv,
-      lugar_origen: trunc(lugar_origen, 250),
-      estilo_cultura: trunc(estilo_cultura, 250),
-      tipo_objeto: trunc(tipo_objeto, 250),
-      material_tecnica,
-      fecha: trunc(fecha, 250),
-      dimensiones: trunc(dimensiones, 500),
-      url_objeto: trunc(url_objeto, 500),
-      creditos: trunc(creditos, 500),
-      otras_denominaciones,
-      lat,
-      lon,
-    };
+    if (merged.estilo_cultura) merged.estilo_cultura = normalizeCulture(merged.estilo_cultura);
+
+    if (merged.lat == null || merged.lon == null) {
+      const coords = getCoordinatesForRegion(merged.lugar_origen, merged.estilo_cultura);
+      if (Array.isArray(coords) && coords.length === 2) {
+        merged.lon = coords[0];
+        merged.lat = coords[1];
+      }
+    }
+
+    return clampSyncFields(merged);
   });
 }
+
+// ── Helpers & Deduplicación ────────────────────────────────────────────────
 
 function parseInventory(title, wikitextInventory = null) {
   if (wikitextInventory) return trunc(wikitextInventory, 100);
   if (!title) return null;
-  const m = title.match(/Inv\.Nr\.?-(\d{4}\.\d+(?:\.\d+)*)/i);
-  return m ? m[1] : null;
+  const m = title.match(/Inv\.Nr\.?-?(\d{4}\.\d+(?:\.\d+)*)/i);
+  if (m) return trunc(m[1], 100);
+  const acc = title.match(/(\d{4}\.\d+(?:\.\d+)?)/);
+  return acc ? trunc(acc[1], 100) : null;
 }
 
 function legacyGeneratedTitle(title) {
   if (!title) return 'Sin título';
-  let t = title.replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '');
+  const t = title.replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '');
   return t.replace(/_/g, ' ').trim() || 'Sin título';
 }
 
@@ -447,7 +936,7 @@ function cleanTitle(title) {
   t = t.replace(/(?:^|[-_\s])\d{4}(?:\.\d+)+(?:$|[-_\s])/g, ' ');
   t = t.replace(/[-_\s]+BMA$/i, '').replace(/\s*\(cropped\)/i, '');
   t = t.replace(/([a-z])([A-Z])/g, '$1 $2');
-  return trunc(t.replace(/[-_–—]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Sin título', 500);
+  return trunc(t.replace(/[-_–—]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Sin título', 255);
 }
 
 function chunk(arr, size) {
@@ -455,6 +944,62 @@ function chunk(arr, size) {
   for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
   return out;
 }
+
+function isCroppedOrDetail(title) {
+  return /\(cropped\)|\bdetail\b|\bdeatil\b/i.test(title || '');
+}
+
+function extractAccession(title) {
+  const m = (title || '').match(/(\d{4}\.\d+(?:\.\d+)?)/);
+  return m ? m[1] : null;
+}
+
+function accessionScore(item) {
+  const t = item.title || '';
+  let score = 0;
+  if (/^File:Clevelandart \d{4}\.\d+(?:\.\d+)?\.jpg$/i.test(t)) score += 30;
+  else if (/^File:Clevelandart /i.test(t)) score += 20;
+  if (/\.jpg$/i.test(t)) score += 10;
+  if (/\.tif{1,2}$/i.test(t)) score -= 10;
+  if (/Cleveland Museum of Art/i.test(t)) score -= 2;
+  const viewMatch = t.match(/\bVS\d{4}[\s_]+\d+[\s_]+(\d+)\b/i) || t.match(/\s(\d{1,2})\.(?:jpg|jpeg|png|tif)$/i);
+  if (viewMatch) score -= parseInt(viewMatch[1], 10);
+  return score;
+}
+
+function deduplicateByAccession(items) {
+  const skippedCropped = [];
+  const candidates = [];
+  for (const item of items) {
+    if (isCroppedOrDetail(item.title)) skippedCropped.push(item);
+    else candidates.push(item);
+  }
+  const groups = new Map();
+  const kept = [];
+  for (const item of candidates) {
+    const acc = item.numero_inventario || extractAccession(item.title);
+    if (!acc) {
+      kept.push(item);
+      continue;
+    }
+    if (!groups.has(acc)) groups.set(acc, []);
+    groups.get(acc).push(item);
+  }
+  const skippedDuplicates = [];
+  for (const group of groups.values()) {
+    if (group.length === 1) {
+      kept.push(group[0]);
+      continue;
+    }
+    const ranked = [...group].sort((a, b) => accessionScore(b) - accessionScore(a));
+    kept.push(ranked[0]);
+    skippedDuplicates.push(...ranked.slice(1));
+  }
+  kept.sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+  return { kept, skippedCropped, skippedDuplicates };
+}
+
+// ── Upsert en PostgreSQL ────────────────────────────────────────────────────
 
 async function ensureCollection(category, pool = db) {
   const slug = category
@@ -476,9 +1021,16 @@ async function ensureCollection(category, pool = db) {
   return rows[0].id;
 }
 
-async function saveObject(pool, coleccionId, item) {
-  const inventario = parseInventory(item.title, item.wikitextInventory);
-  const sourceTag = item.wikidataQid ? 'wikidata' : 'commons';
+async function saveObject(pool, coleccionId, rawItem) {
+  const normalizedItem = clampSyncFields({
+    ...rawItem,
+    estilo_cultura: rawItem.estilo_cultura ? normalizeCulture(rawItem.estilo_cultura) : null,
+  });
+  const inventario = trunc(
+    parseInventory(normalizedItem.title, normalizedItem.wikitextInventory) || normalizedItem.numero_inventario || null,
+    100
+  );
+  const sourceTag = normalizedItem.wikidataQid ? 'wikidata' : 'commons';
   const client = await pool.connect();
   let inTransaction = false;
   try {
@@ -493,9 +1045,9 @@ async function saveObject(pool, coleccionId, item) {
               AND coleccion_id = $3
               AND numero_inventario = $2)
        FOR UPDATE`,
-      [item.title, inventario, coleccionId]
+      [normalizedItem.title, inventario, coleccionId]
     );
-    const byTitle = rows.find(row => row.commons_title === item.title);
+    const byTitle = rows.find(row => row.commons_title === normalizedItem.title);
     const byInventory = inventario
       ? rows.find(row => row.numero_inventario === inventario && row.coleccion_id === coleccionId)
       : null;
@@ -505,12 +1057,12 @@ async function saveObject(pool, coleccionId, item) {
     }
 
     const existing = byTitle || byInventory;
-    if (existing?.commons_title && existing.commons_title !== item.title) {
+    if (existing?.commons_title && existing.commons_title !== normalizedItem.title) {
       throw new Error(`El inventario ${inventario} ya está asociado a ${existing.commons_title}`);
     }
 
-    const title = cleanTitle(item.title);
-    const repairLegacyTitle = isLegacyGeneratedTitle(existing?.titulo, item.title);
+    const title = cleanTitle(normalizedItem.title);
+    const repairLegacyTitle = isLegacyGeneratedTitle(existing?.titulo, normalizedItem.title);
 
     if (!existing) {
       await client.query(
@@ -520,32 +1072,33 @@ async function saveObject(pool, coleccionId, item) {
            image_width, image_height, mime, lugar_origen, estilo_cultura,
            fecha, tipo_objeto, material_tecnica, url_objeto, lat, lon,
            creditos, otras_denominaciones,
-           estilo_cultura_source, lugar_origen_source
-         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
+           estilo_cultura_source, lugar_origen_source, descripcion
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24)`,
         [
           coleccionId,
-          item.title,
-          item.pageid ?? null,
-          item.thumburl ?? null,
-          item.url ?? null,
+          normalizedItem.title,
+          normalizedItem.pageid ?? null,
+          normalizedItem.thumburl ?? null,
+          normalizedItem.url ?? null,
           inventario,
           title,
-          item.dimensiones ?? null,
-          item.width ?? null,
-          item.height ?? null,
-          item.mime ?? null,
-          item.lugar_origen ?? null,
-          item.estilo_cultura ?? null,
-          item.fecha ?? null,
-          item.tipo_objeto ?? null,
-          item.material_tecnica ?? null,
-          item.url_objeto ?? null,
-          item.lat ?? null,
-          item.lon ?? null,
-          item.creditos ?? null,
-          item.otras_denominaciones ?? null,
-          sourceTag,
-          sourceTag,
+          normalizedItem.dimensiones ?? null,
+          normalizedItem.width ?? null,
+          normalizedItem.height ?? null,
+          normalizedItem.mime ?? null,
+          normalizedItem.lugar_origen ?? null,
+          normalizedItem.estilo_cultura ?? null,
+          normalizedItem.fecha ?? null,
+          normalizedItem.tipo_objeto ?? null,
+          normalizedItem.material_tecnica ?? null,
+          normalizedItem.url_objeto ?? null,
+          normalizedItem.lat ?? null,
+          normalizedItem.lon ?? null,
+          normalizedItem.creditos ?? null,
+          normalizedItem.otras_denominaciones ?? null,
+          normalizedItem.estilo_cultura_source || sourceTag,
+          normalizedItem.lugar_origen_source || sourceTag,
+          normalizedItem.descripcion ?? null,
         ]
       );
       await client.query('COMMIT');
@@ -565,14 +1118,15 @@ async function saveObject(pool, coleccionId, item) {
          image_height = COALESCE($10::integer, image_height),
          mime = COALESCE($11::text, mime),
          dimensiones = COALESCE($12::varchar, dimensiones),
-         lugar_origen = CASE WHEN lugar_origen_source <> 'legacy' THEN $13::varchar ELSE lugar_origen END,
-         estilo_cultura = CASE WHEN estilo_cultura_source <> 'legacy' THEN $14::varchar ELSE estilo_cultura END,
+         lugar_origen = COALESCE(NULLIF(lugar_origen, ''), $13::varchar),
+         estilo_cultura = COALESCE(NULLIF(estilo_cultura, ''), $14::varchar),
          fecha = COALESCE($15::varchar, fecha),
          tipo_objeto = COALESCE($16::varchar, tipo_objeto),
          material_tecnica = COALESCE($17::text, material_tecnica),
          url_objeto = COALESCE($18::text, url_objeto),
          lat = COALESCE($19::double precision, lat),
-         lon = COALESCE($20::double precision, lon)
+         lon = COALESCE($20::double precision, lon),
+         descripcion = COALESCE(NULLIF(descripcion, ''), $21::text)
        WHERE id = $1 AND (
          commons_title IS DISTINCT FROM $2::text
          OR ($3::boolean AND titulo IS DISTINCT FROM $8::varchar)
@@ -584,37 +1138,39 @@ async function saveObject(pool, coleccionId, item) {
          OR ($10::integer IS NOT NULL AND image_height IS DISTINCT FROM $10::integer)
          OR ($11::text IS NOT NULL AND mime IS DISTINCT FROM $11::text)
          OR ($12::varchar IS NOT NULL AND dimensiones IS DISTINCT FROM $12::varchar)
-         OR (lugar_origen_source <> 'legacy' AND lugar_origen IS DISTINCT FROM $13::varchar)
-         OR (estilo_cultura_source <> 'legacy' AND estilo_cultura IS DISTINCT FROM $14::varchar)
+         OR ((lugar_origen IS NULL OR lugar_origen = '') AND $13::varchar IS NOT NULL)
+         OR ((estilo_cultura IS NULL OR estilo_cultura = '') AND $14::varchar IS NOT NULL)
          OR ($15::varchar IS NOT NULL AND fecha IS DISTINCT FROM $15::varchar)
          OR ($16::varchar IS NOT NULL AND tipo_objeto IS DISTINCT FROM $16::varchar)
          OR ($17::text IS NOT NULL AND material_tecnica IS DISTINCT FROM $17::text)
          OR ($18::text IS NOT NULL AND url_objeto IS DISTINCT FROM $18::text)
          OR ($19::double precision IS NOT NULL AND lat IS DISTINCT FROM $19::double precision)
          OR ($20::double precision IS NOT NULL AND lon IS DISTINCT FROM $20::double precision)
+         OR ((descripcion IS NULL OR descripcion = '') AND $21::text IS NOT NULL)
        )
        RETURNING id`,
       [
         existing.id,
-        item.title,
+        normalizedItem.title,
         repairLegacyTitle,
-        item.pageid ?? null,
-        item.thumburl ?? null,
-        item.url ?? null,
+        normalizedItem.pageid ?? null,
+        normalizedItem.thumburl ?? null,
+        normalizedItem.url ?? null,
         inventario,
         title,
-        item.width ?? null,
-        item.height ?? null,
-        item.mime ?? null,
-        item.dimensiones ?? null,
-        item.lugar_origen ?? null,
-        item.estilo_cultura ?? null,
-        item.fecha ?? null,
-        item.tipo_objeto ?? null,
-        item.material_tecnica ?? null,
-        item.url_objeto ?? null,
-        item.lat ?? null,
-        item.lon ?? null,
+        normalizedItem.width ?? null,
+        normalizedItem.height ?? null,
+        normalizedItem.mime ?? null,
+        normalizedItem.dimensiones ?? null,
+        normalizedItem.lugar_origen ?? null,
+        normalizedItem.estilo_cultura ?? null,
+        normalizedItem.fecha ?? null,
+        normalizedItem.tipo_objeto ?? null,
+        normalizedItem.material_tecnica ?? null,
+        normalizedItem.url_objeto ?? null,
+        normalizedItem.lat ?? null,
+        normalizedItem.lon ?? null,
+        normalizedItem.descripcion ?? null,
       ]
     );
 
@@ -636,7 +1192,11 @@ async function saveObject(pool, coleccionId, item) {
 }
 
 async function main() {
-  const { category, dryRun, limit } = parseArgs(process.argv);
+  const { category, dryRun, limit, help } = parseArgs(process.argv);
+  if (help) {
+    console.log('Uso: bun run scripts/sync-commons.js --category "Category:..." [--dry-run] [--limit N]');
+    return;
+  }
 
   console.log(`\nSincronizando colección Commons: ${category}`);
   if (dryRun) console.log('(dry-run: no se escribirá en la BD)');
@@ -649,7 +1209,7 @@ async function main() {
   console.log('\n2/3 Enriqueciendo con imageinfo + extmetadata...');
   const enriched = [];
   const batches = chunk(files.map(f => f.title), BATCH_SIZE);
-  for (let i = 0; i < batches.length; i++) {
+  for (let i = 0; i < batches.length; i += 1) {
     const batch = await enrichBatch(batches[i]);
     enriched.push(...batch);
     console.log(`  lote ${i + 1}/${batches.length}: ${batch.length} piezas`);
@@ -659,37 +1219,41 @@ async function main() {
   const rawWithImage = enriched.filter(e => e.url);
   console.log(`  ${rawWithImage.length}/${enriched.length} con imagen disponible.`);
 
-  console.log('\n2b/3 Enriqueciendo desde Wikidata + fallbacks de Commons...');
-  const fromWikidata = await enrichWithWikidata(rawWithImage);
-  const withImage = applyCommonsFallbacks(fromWikidata);
-  const conLugar = withImage.filter(e => e.lugar_origen).length;
-  const conCultura = withImage.filter(e => e.estilo_cultura).length;
-  const conCoords = withImage.filter(e => e.lat != null && e.lon != null).length;
-  console.log(`  lugar=${conLugar}/${withImage.length}, cultura=${conCultura}/${withImage.length}, coords=${conCoords}/${withImage.length}`);
+  console.log('\n2b/3 Enriqueciendo desde Wikidata + plantilla Artwork/Commons...');
+  const withWikidata = await enrichWithWikidata(rawWithImage);
+  const withImage = enrichWithCommonsArtwork(withWikidata);
+  const { kept, skippedCropped, skippedDuplicates } = deduplicateByAccession(withImage);
+  if (skippedCropped.length || skippedDuplicates.length) {
+    console.log(
+      `  Deduplicación: ${skippedCropped.length} recortes/detalles y ` +
+      `${skippedDuplicates.length} duplicados omitidos (${withImage.length} -> ${kept.length}).`
+    );
+  }
+  const deduped = kept;
 
   if (dryRun) {
     console.log('\n3/3 Dry-run terminado. Muestra:');
-    withImage.slice(0, 15).forEach(e => {
-      console.log(`  - ${cleanTitle(e.title)} | lugar=${e.lugar_origen || 'N/A'} | cultura=${e.estilo_cultura || 'N/A'} | tipo=${e.tipo_objeto || 'N/A'} | fecha=${e.fecha || 'N/A'}`);
+    deduped.slice(0, 15).forEach(e => {
+      console.log(`  - ${cleanTitle(e.title)} | inv=${e.numero_inventario || 'N/A'} | lugar=${e.lugar_origen || 'N/A'} | cultura=${e.estilo_cultura || 'N/A'}`);
     });
-    process.exit(0);
+    return;
   }
 
-  console.log('\n3/3 Guardando en Supabase...');
+  console.log('\n3/3 Guardando en PostgreSQL...');
   const counts = { inserted: 0, updated: 0, unchanged: 0, failed: 0 };
   try {
     const coleccionId = await ensureCollection(category);
     console.log(`  colección id=${coleccionId}`);
-    for (const item of withImage) {
+    for (const item of deduped) {
       try {
-        counts[await saveObject(db, coleccionId, item)]++;
+        counts[await saveObject(db, coleccionId, item)] += 1;
       } catch (err) {
-        counts.failed++;
+        counts.failed += 1;
         console.warn(`  ⚠️ ${item.title}: ${err.message}`);
       }
     }
   } catch (err) {
-    counts.failed = withImage.length;
+    counts.failed = deduped.length;
     console.error(`  ❌ Error preparando colección: ${err.message}`);
   }
 
@@ -706,21 +1270,30 @@ if (require.main === module) {
       console.error('\nError:', err.message);
       process.exitCode = 1;
     })
-    .finally(() => db.end());
+    .finally(() => db.endPool());
 }
 
 module.exports = {
   BATCH_SIZE,
+  SAFE_CATEGORY_RE,
   chunk,
+  clampSyncFields,
   cleanTitle,
+  deduplicateByAccession,
   enrichBatch,
+  enrichWithCommonsArtwork,
+  enrichWithWikidata,
+  extractAccession,
   extractDimensions,
   extractFecha,
   fetchWikidataEntities,
   getClaimIds,
   getLabel,
+  isCroppedOrDetail,
   isLegacyGeneratedTitle,
   legacyGeneratedTitle,
+  parseArgs,
+  parseArtwork,
   parseInventory,
   saveObject,
 };

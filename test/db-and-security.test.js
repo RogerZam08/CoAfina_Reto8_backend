@@ -5,7 +5,8 @@ process.env.NODE_ENV = 'test';
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
-const { loadCatalogData, invalidateCatalogCache } = require('../lib/catalog-loader');
+const { filterAndSortArtworks, loadCatalogData, invalidateCatalogCache, parseOptionalInt } = require('../lib/catalog-loader');
+const { detectIntent } = require('../lib/ai-guide');
 const { localizeArtwork } = require('../lib/translator');
 const { buildCollectionsReadiness } = require('../lib/readiness');
 const { buildThemesPayload } = require('../lib/themes');
@@ -19,7 +20,14 @@ const {
   persistContribution,
   safeTimingEqual,
 } = require('../views/api-view')._internals;
-const { clearImageCache, imageProxy, readResponseWithLimit, safeFetchImage } = require('../lib/image-proxy');
+const {
+  clearImageCache,
+  imageProxy,
+  readResponseWithLimit,
+  safeFetchImage,
+  validateProxyUrl,
+} = require('../lib/image-proxy');
+const { getSslConfig } = require('../config/db');
 
 test('loadCatalogData caches Postgres queries with single-flight deduplication and matches objeto_traducciones via db_id', async () => {
   let objQueries = 0;
@@ -236,20 +244,35 @@ test('security hardening: CSV formula injection, extended SSRF IPs, constant-tim
   assert.equal(html.includes('<script>alert(1)</script>'), false);
   assert.equal(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), true);
 
+  const prevAllowed = process.env.ALLOWED_HOSTS;
+  delete process.env.ALLOWED_HOSTS;
   assert.equal(
     getSafeBaseUrl({ protocol: 'https', get: () => 'evil.com/path?x=1' }),
     'https://localhost:3001'
   );
   assert.equal(
+    getSafeBaseUrl({ protocol: 'https', get: () => 'evil.com' }),
+    'https://localhost:3001'
+  );
+  process.env.ALLOWED_HOSTS = 'api.amatohtli.org';
+  assert.equal(
     getSafeBaseUrl({ protocol: 'https', get: () => 'api.amatohtli.org' }),
     'https://api.amatohtli.org'
   );
+  if (prevAllowed === undefined) delete process.env.ALLOWED_HOSTS;
+  else process.env.ALLOWED_HOSTS = prevAllowed;
 
-  // #2 trust proxy in production
+  // #2 trust proxy defaults to false unless TRUST_PROXY is explicitly configured
   const prevEnv = process.env.NODE_ENV;
+  const prevTrust = process.env.TRUST_PROXY;
+  delete process.env.TRUST_PROXY;
   process.env.NODE_ENV = 'production';
   const prodApp = createApp();
-  assert.equal(prodApp.get('trust proxy'), 1);
+  assert.equal(prodApp.get('trust proxy'), false);
+  process.env.TRUST_PROXY = '1';
+  assert.equal(createApp().get('trust proxy'), 1);
+  if (prevTrust === undefined) delete process.env.TRUST_PROXY;
+  else process.env.TRUST_PROXY = prevTrust;
   process.env.NODE_ENV = prevEnv;
 
   // #5 streaming size abort before buffering oversized response
@@ -321,6 +344,134 @@ test('security hardening: CSV formula injection, extended SSRF IPs, constant-tim
     assert.equal(res2.headers['x-image-cache'], 'HIT');
     assert.equal(res2.headers['x-content-type-options'], 'nosniff');
     assert.equal(fetchCalls, beforeCalls + 1, 'Cache hit must not trigger an upstream fetch');
+  } finally {
+    clearImageCache();
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('query hardening & Phase 1 bugfixes: parseOptionalInt, scalar query params, translator EN types, and MCHAP comparison intent', () => {
+  assert.equal(parseOptionalInt('   '), null);
+  assert.equal(parseOptionalInt('1e5'), null);
+  assert.equal(parseOptionalInt(['10']), null);
+  assert.equal(parseOptionalInt({ x: 1 }), null);
+  assert.equal(parseOptionalInt(' -2300 '), -2300);
+
+  const sample = [{
+    id: 'mchap-93192695',
+    museum: { id: 'mchap', name: 'Museo Chileno de Arte Precolombino', city: 'Santiago', country: 'Chile' },
+    title_es: 'Chemamüll de madera',
+    title_original: 'Chemamüll de madera',
+    culture: 'Mapuche',
+    place_of_origin: 'Araucanía',
+    region: 'Andes',
+    material: 'Madera tallada',
+    object_type: 'Escultura funeraria en madera',
+    dimensions: 'No publicadas en ficha Commons',
+    date_label: 'Fecha desconocida',
+    date_start: null,
+    date_end: null,
+    era: 'Fecha desconocida',
+    inventory_number: '',
+    description_es: '[object Object]',
+    is_precolumbian: true,
+    ingestion_channel: 'commons_only',
+  }];
+
+  assert.equal(filterAndSortArtworks(sample, { q: { evil: 'x' }, museum: ['mchap'], year_min: '   ' }).length, 1);
+
+  const en = localizeArtwork(sample[0], 'en');
+  assert.equal(en.object_type, 'Carved wooden funerary sculpture');
+  assert.equal(en.dimensions, 'Not published in Commons record');
+
+  assert.equal(detectIntent('Diferencia entre Rietberg y MCHAP'), 'comparison');
+  assert.equal(detectIntent('Rietberg y MCHAP'), 'comparison');
+});
+
+test('OWASP & Ponytail Phase 2: TLS verify default, 503 DB failure, Cloudinary scoping, query-cache stripping, and magic bytes', async () => {
+  const prevSsl = process.env.DB_SSL;
+  const prevReject = process.env.DB_SSL_REJECT_UNAUTHORIZED;
+  process.env.DB_SSL = 'true';
+  delete process.env.DB_SSL_REJECT_UNAUTHORIZED;
+  assert.deepEqual(getSslConfig(), { rejectUnauthorized: true });
+  process.env.DB_SSL_REJECT_UNAUTHORIZED = 'false';
+  assert.deepEqual(getSslConfig(), { rejectUnauthorized: false });
+  if (prevSsl === undefined) delete process.env.DB_SSL;
+  else process.env.DB_SSL = prevSsl;
+  if (prevReject === undefined) delete process.env.DB_SSL_REJECT_UNAUTHORIZED;
+  else process.env.DB_SSL_REJECT_UNAUTHORIZED = prevReject;
+
+  await assert.rejects(
+    () =>
+      persistContribution({
+        dbClient: {
+          async query() {
+            throw new Error('relation missing');
+          },
+        },
+        dbConnected: true,
+        artworkId: 'cleveland-1962-32',
+        exists: { db_id: 1, inventory_number: '1962.32' },
+        autorNombre: 'Ana',
+        comunidadORol: 'Curadora',
+        tipo: 'contexto_cultural',
+        idioma: 'es',
+        contenido: 'Debe devolver 503 si falla Postgres.',
+        refRaw: null,
+      }),
+    { status: 503 }
+  );
+
+  const evilCloud = await validateProxyUrl('https://res.cloudinary.com/other-tenant/image/upload/v1/evil.jpg');
+  assert.equal(evilCloud.ok, false);
+  assert.equal(evilCloud.status, 403);
+  const okCloud = await validateProxyUrl('https://res.cloudinary.com/dknjjknco/image/upload/v1782266367/amatohtli/amatohtli_2025.1171.jpg?cb=999');
+  assert.equal(okCloud.ok, true);
+  assert.equal(okCloud.url.includes('cb='), false);
+
+  const origFetch = globalThis.fetch;
+  let upstreamCount = 0;
+  clearImageCache();
+  globalThis.fetch = async (url) => {
+    upstreamCount += 1;
+    if (String(url).includes('spoofed')) {
+      return new Response('<html><script>alert(1)</script></html>', {
+        status: 200,
+        headers: { 'content-type': 'image/png' },
+      });
+    }
+    return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]), {
+      status: 200,
+      headers: { 'content-type': 'image/jpeg', 'content-length': '6' },
+    });
+  };
+  try {
+    const spoofed = await safeFetchImage('https://upload.wikimedia.org/wikipedia/commons/1/18/spoofed.png');
+    assert.equal(spoofed.errorStatus, 415);
+
+    const makeRes = () => {
+      const headers = {};
+      return {
+        headers,
+        statusCode: 200,
+        body: null,
+        setHeader(k, v) { headers[k.toLowerCase()] = v; },
+        status(code) { this.statusCode = code; return this; },
+        json(v) { this.body = v; return this; },
+        send(v) { this.body = v; return this; },
+      };
+    };
+    const r1 = makeRes();
+    await imageProxy({ query: { url: 'https://openaccess-cdn.clevelandart.org/1962.32/1962.32_web.jpg?cb=1' } }, r1);
+    assert.equal(r1.statusCode, 200);
+    assert.equal(r1.headers['cross-origin-resource-policy'], 'cross-origin');
+    assert.equal(r1.headers['x-image-cache'], 'MISS');
+
+    const r2 = makeRes();
+    await imageProxy({ query: { url: 'https://openaccess-cdn.clevelandart.org/1962.32/1962.32_web.jpg?cb=2' } }, r2);
+    assert.equal(r2.statusCode, 200);
+    assert.equal(r2.headers['x-image-cache'], 'HIT');
+    assert.equal(upstreamCount, 2);
   } finally {
     clearImageCache();
     globalThis.fetch = origFetch;

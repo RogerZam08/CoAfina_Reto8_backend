@@ -11,8 +11,11 @@
     "sync-commons": "bun run scripts/sync-commons.js",
     "sync-cleveland": "bun run scripts/sync-cleveland.js",
     "sync-mchap": "bun run scripts/sync-mchap.js",
+    "sync-all": "bun run scripts/sync-all.js",
     "build-snapshot": "bun run scripts/build-snapshot.js",
-    "audit-cultures": "bun run scripts/audit-cultures.js"
+    "audit-cultures": "bun run scripts/audit-cultures.js",
+    "normalize-culturas": "bun run scripts/normalize-culturas.js",
+    "translate-objects": "bun run scripts/translate-objects.js"
   },
   "keywords": [
     "amatohtli",

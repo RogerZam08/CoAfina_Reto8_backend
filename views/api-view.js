@@ -248,12 +248,7 @@ async function loadOptionalTranslationMaps() {
   return { objectTranslations, collectionTranslations };
 }
 
-async function loadCatalogData() {
-  if (db.isDbConfigured()) {
-    try {
-      const [{ rows: objRows }, { rows: colRows }, translations] = await Promise.all([
-        db.query(`
-          SELECT o.id, o.coleccion_id, o.url_objeto, o.titulo, o.titulo_es, o.autor, o.lugar_origen, o.estilo_cultura,
+const ARTWORK_SELECT = `SELECT o.commons_url, o.image_fallback, o.external_id, o.date_start, o.date_end, o.featured, o.id, o.coleccion_id, o.url_objeto, o.titulo, o.titulo_es, o.autor, o.lugar_origen, o.estilo_cultura,
                  o.fecha, o.tipo_objeto, o.material_tecnica, o.numero_inventario,
                  o.dimensiones, o.creditos, o.otras_denominaciones, o.imagen_url,
                  o.imagen_local, o.thumbnail_local, o.thumb_url, o.commons_title,
@@ -261,7 +256,14 @@ async function loadCatalogData() {
                  c.slug AS coleccion_slug, c.nombre AS coleccion_nombre,
                  c.ingestion_channel, c.theme_slug, c.city AS coleccion_city, c.country AS coleccion_country
           FROM objetos o
-          LEFT JOIN colecciones c ON o.coleccion_id = c.id
+          LEFT JOIN colecciones c ON o.coleccion_id = c.id`;
+
+async function loadCatalogData(skipDb = false) {
+  if (!skipDb && db.isDbConfigured()) {
+    try {
+      const [{ rows: objRows }, { rows: colRows }, translations] = await Promise.all([
+        db.query(`
+          ${ARTWORK_SELECT}
           ORDER BY
             CASE WHEN c.slug IS NOT NULL AND c.slug NOT LIKE '%rietberg%' THEN 0 ELSE 1 END,
             o.id ASC
@@ -690,31 +692,66 @@ exports.filters = async (req, res) => {
   });
 };
 
+function artworkCard({ id, museum, title_es, culture, region, date_label, image_thumb_400, dominant_tone, license }) {
+  return { id, museum, title_es, culture, region, date_label, image_thumb_400, dominant_tone, license };
+}
+
+let fullCatalogCache;
+
 exports.artworks = async (req, res) => {
   const lang = String(req.query.lang || 'es').toLowerCase() === 'en' ? 'en' : 'es';
-  const { mode, artworks, collections, translations } = await loadCatalogData();
+  const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+  const limit = parseInt(req.query.limit, 10) > 0 ? Math.min(200, parseInt(req.query.limit, 10)) : 24;
+  const paginated = req.query.paginated === 'true' || 'page' in req.query || 'limit' in req.query;
+  const project = req.query.view === 'card' ? artworkCard : (a) => a;
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=3600, stale-while-revalidate=86400');
+  const unfiltered = Object.keys(req.query).length === 0 && db.isDbConfigured();
+  if (unfiltered && fullCatalogCache?.expires > Date.now()) {
+    res.setHeader('X-Total-Count', String(fullCatalogCache.total));
+    res.setHeader('X-Data-Source', 'postgres');
+    return res.type('json').send(fullCatalogCache.body);
+  }
+  let dbUnavailable = false;
+  // Filtered or translated queries retain the complete legacy search semantics.
+  if (paginated && lang === 'es' && db.isDbConfigured() &&
+      Object.keys(req.query).every(key => ['page', 'limit', 'paginated', 'view', 'lang'].includes(key))) {
+    try {
+      const eligible = `WHERE o.is_precolumbian AND o.numero_inventario IS DISTINCT FROM '2025.336'
+        AND concat_ws(' ',o.lugar_origen,o.estilo_cultura) !~* '\\m(kuba|congo)\\M'
+        AND COALESCE(NULLIF(o.imagen_url,''), NULLIF(o.thumb_url,''), NULLIF(o.imagen_local,'')) IS NOT NULL
+        AND COALESCE(NULLIF(o.thumb_url,''), NULLIF(o.imagen_url,''), NULLIF(o.thumbnail_local,'')) IS NOT NULL`;
+      const count = await db.query(`SELECT count(*)::int AS total FROM objetos o ${eligible}`);
+      const total = count.rows[0].total;
+      if (total) {
+        const totalPages = Math.ceil(total / limit);
+        const safePage = Math.min(page, totalPages);
+        const { rows } = await db.query(`${ARTWORK_SELECT} ${eligible}
+          ORDER BY CASE WHEN c.slug IS NOT NULL AND c.slug NOT LIKE '%rietberg%' THEN 0 ELSE 1 END, o.id
+          LIMIT $1 OFFSET $2`, [limit, (safePage - 1) * limit]);
+        res.setHeader('X-Total-Count', String(total));
+        res.setHeader('X-Data-Source', 'postgres');
+        return res.json({ items: rows.map(mapRowToArtwork).filter(Boolean).map(project),
+          total, page: safePage, limit, totalPages, source: 'postgres' });
+      }
+    } catch (err) {
+      dbUnavailable = true;
+      console.warn('[catalog] Página SQL no disponible:', err.message);
+    }
+  }
+  const { mode, artworks, collections, translations } = await loadCatalogData(dbUnavailable);
   const filtered = filterAndSortArtworks(artworks, req.query, collections)
     .map((a) => localizeArtwork(a, lang, translations?.objectTranslations));
 
   res.setHeader('X-Total-Count', String(filtered.length));
   res.setHeader('X-Data-Source', mode);
 
-  const wantsPagination =
-    req.query.paginated === 'true' ||
-    req.query.page !== undefined ||
-    req.query.limit !== undefined;
-
-  if (wantsPagination) {
-    const pageRaw = parseInt(req.query.page || '1', 10);
-    const limitRaw = parseInt(req.query.limit || '24', 10);
-    const page = Number.isNaN(pageRaw) || pageRaw < 1 ? 1 : pageRaw;
-    const limit = Number.isNaN(limitRaw) || limitRaw < 1 ? 24 : Math.min(200, limitRaw);
+  if (paginated) {
     const total = filtered.length;
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const safePage = Math.min(page, totalPages);
     const offset = (safePage - 1) * limit;
     return res.json({
-      items: filtered.slice(offset, offset + limit),
+      items: filtered.slice(offset, offset + limit).map(project),
       total,
       page: safePage,
       limit,
@@ -723,7 +760,11 @@ exports.artworks = async (req, res) => {
     });
   }
 
-  return res.json(filtered);
+  if (unfiltered && mode === 'postgres') {
+    fullCatalogCache = { body: JSON.stringify(filtered), total: filtered.length, expires: Date.now() + 60000 };
+    return res.type('json').send(fullCatalogCache.body);
+  }
+  return res.json(filtered.map(project));
 };
 
 exports.artworkById = async (req, res) => {

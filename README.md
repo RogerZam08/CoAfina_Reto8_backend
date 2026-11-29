@@ -74,7 +74,7 @@ bun run audit-cultures
 | `GET /api/health` | Estado de la API, modo (`postgres` \| `snapshot`), conteo y colecciones activas. |
 | `GET /api/colecciones` | Lista colecciones activas (`?lang=es\|en`) con `short_name`, vía y conteo. |
 | `GET /api/filters` | Facetas dinámicas (`regiones`, `culturas`, `materiales`, `tipos`, `year_min`, `year_max`, `total_sin_fecha`). |
-| `GET /api/artworks` | Catálogo armonizado con filtros (`coleccion_id`, `museum`, `region`, `culture`, `era`, `channel`, `year_min`, `year_max`, `sin_fecha`, `lang`, `q`, `sort`, `includeNonPrecolumbian`) y paginación opcional (`paginated=true&page=&limit=`). |
+| `GET /api/artworks` | Catálogo armonizado con filtros (`coleccion_id`, `museum`, `region`, `culture`, `era`, `channel`, `year_min`, `year_max`, `sin_fecha`, `lang`, `q`, `sort`, `includeNonPrecolumbian`) y proyección de tarjetas () con paginación opcional (`paginated=true&page=&limit=`). |
 | `GET /api/artworks/:id` | Ficha individual completa de una obra (`?lang=es\|en`, `404` JSON si no existe). |
 | `GET /api/collections/readiness` | Cobertura porcentual de metadatos por museo, fichas de datasets abiertos y recomendaciones institucionales. |
 | `GET /api/export/:format` | Descarga Open Access en `json`, `csv` o `geojson` con los mismos filtros de `/api/artworks`. |

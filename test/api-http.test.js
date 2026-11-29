@@ -58,6 +58,13 @@ test('HTTP integration: health, artworks filtering/pagination, Kuba exclusion, r
     assert.equal(pag.items.length, 10);
     assert.ok(pag.total >= 12);
 
+    const cards = await fetch(`${base}/api/artworks?page=1&limit=10&view=card`);
+    assert.match(cards.headers.get('cache-control'), /stale-while-revalidate/);
+    const cardPage = await cards.json();
+    assert.equal(cardPage.total, artworks.length);
+    assert.equal(Object.keys(cardPage.items[0]).length, 9);
+    assert.deepEqual(cardPage.items.map(a => a.id), artworks.slice(0, 10).map(a => a.id));
+
     const readyResp = await fetch(`${base}/api/collections/readiness`);
     assert.equal(readyResp.status, 200);
     const ready = await readyResp.json();

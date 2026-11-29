@@ -252,6 +252,14 @@ SET is_precolumbian = FALSE
 WHERE numero_inventario = '2025.336'
   AND is_precolumbian IS DISTINCT FROM FALSE;
 
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS commons_url TEXT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS image_fallback TEXT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS external_id TEXT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS date_start INTEGER;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS date_end INTEGER;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS featured BOOLEAN DEFAULT FALSE;
+CREATE INDEX IF NOT EXISTS idx_objetos_catalogo ON objetos (id) WHERE is_precolumbian;
+
 -- Índices aditivos de consulta y búsqueda
 CREATE INDEX IF NOT EXISTS idx_inventario ON objetos(numero_inventario);
 CREATE INDEX IF NOT EXISTS idx_tipo ON objetos(tipo_objeto);

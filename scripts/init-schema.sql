@@ -121,7 +121,7 @@ CREATE TABLE IF NOT EXISTS objeto_traducciones (
   UNIQUE (objeto_id, idioma)
 );
 
--- Sincronización segura y sin duplicados de las 3 colecciones / 3 vías
+-- Sincronización segura y sin duplicados de las 4 colecciones / 3 vías
 DO $$
 BEGIN
   -- 1. Museum Rietberg (wikidata_commons)
@@ -225,6 +225,43 @@ BEGIN
       'CC0 1.0'
     );
   END IF;
+
+  -- 4. Museo Chileno de Arte Precolombino (commons_only, Santiago, Chile)
+  IF EXISTS (SELECT 1 FROM colecciones WHERE slug ILIKE '%chileno%' OR slug ILIKE '%mchap%') THEN
+    UPDATE colecciones
+    SET nombre = 'Museo Chileno de Arte Precolombino',
+        categoria_commons = 'Category:Museo_Chileno_de_Arte_Precolombino',
+        slug = 'museo-chileno-de-arte-precolombino',
+        ingestion_channel = 'commons_only',
+        theme_slug = 'arte-precolombino',
+        city = 'Santiago',
+        country = 'Chile',
+        dataset_url = 'https://commons.wikimedia.org/wiki/Category:Museo_Chileno_de_Arte_Precolombino',
+        dataset_format = 'MediaWiki JSON API (imageinfo + extmetadata)',
+        dataset_size_approx = '15 piezas precolombinas verificadas (de 64 archivos en categoría Commons), ~35 KB metadatos',
+        dataset_description = 'Piezas precolombinas americanas y andinas del Museo Chileno de Arte Precolombino (Santiago, Chile) publicadas en Wikimedia Commons bajo licencias CC BY-SA.',
+        license = 'CC BY-SA 4.0',
+        updated_at = now()
+    WHERE slug ILIKE '%chileno%' OR slug ILIKE '%mchap%';
+  ELSE
+    INSERT INTO colecciones (
+      nombre, categoria_commons, slug, ingestion_channel, theme_slug,
+      city, country, dataset_url, dataset_format, dataset_size_approx, dataset_description, license
+    ) VALUES (
+      'Museo Chileno de Arte Precolombino',
+      'Category:Museo_Chileno_de_Arte_Precolombino',
+      'museo-chileno-de-arte-precolombino',
+      'commons_only',
+      'arte-precolombino',
+      'Santiago',
+      'Chile',
+      'https://commons.wikimedia.org/wiki/Category:Museo_Chileno_de_Arte_Precolombino',
+      'MediaWiki JSON API (imageinfo + extmetadata)',
+      '15 piezas precolombinas verificadas (de 64 archivos en categoría Commons), ~35 KB metadatos',
+      'Piezas precolombinas americanas y andinas del Museo Chileno de Arte Precolombino (Santiago, Chile) publicadas en Wikimedia Commons bajo licencias CC BY-SA.',
+      'CC BY-SA 4.0'
+    );
+  END IF;
 END
 $$;
 
@@ -281,5 +318,166 @@ CREATE UNIQUE INDEX IF NOT EXISTS uk_inventario_coleccion
 CREATE UNIQUE INDEX IF NOT EXISTS objetos_commons_title_unique
   ON objetos (commons_title)
   WHERE commons_title IS NOT NULL;
+
+-- Semilla idempotente de aportes comunitarios en lenguas originarias (zap, qu, nah, arn)
+INSERT INTO aportes_comunitarios (
+  objeto_id, artwork_external_id, autor_nombre, comunidad_o_rol, tipo, idioma, contenido, referencia_url
+)
+SELECT
+  o.id,
+  CASE
+    WHEN o.numero_inventario IS NOT NULL THEN 'birmingham-' || REGEXP_REPLACE(o.numero_inventario, '[^a-zA-Z0-9]+', '-', 'g')
+    ELSE 'birmingham-db-' || o.id
+  END,
+  'Xóchitl Martínez',
+  'Promotora cultural zapoteca, Valles Centrales de Oaxaca',
+  'nombre_originario',
+  'zap',
+  'Pitao Cocijo / Guzii — En zapoteco (diidxazá), Cocijo nombra al rayo y la lluvia fertilizadora que enlaza los linajes de Monte Albán con el ciclo agrícola del maíz.',
+  'https://commons.wikimedia.org/wiki/File:Cocijo.jpg'
+FROM objetos o
+WHERE o.commons_title = 'File:Cocijo.jpg'
+  AND NOT EXISTS (
+    SELECT 1 FROM aportes_comunitarios a
+    WHERE a.tipo = 'nombre_originario'
+      AND LOWER(a.idioma) = 'zap'
+      AND a.referencia_url = 'https://commons.wikimedia.org/wiki/File:Cocijo.jpg'
+  )
+LIMIT 1;
+
+INSERT INTO aportes_comunitarios (
+  objeto_id, artwork_external_id, autor_nombre, comunidad_o_rol, tipo, idioma, contenido, referencia_url
+)
+SELECT
+  o.id,
+  CASE
+    WHEN o.numero_inventario IS NOT NULL THEN 'birmingham-' || REGEXP_REPLACE(o.numero_inventario, '[^a-zA-Z0-9]+', '-', 'g')
+    ELSE 'birmingham-db-' || o.id
+  END,
+  'Marisol Quispe Huamán',
+  'Investigadora quechuahablante de cultura material andina, Cusco',
+  'nombre_originario',
+  'qu',
+  'Qiru (Qero) — En quechua (runasimi), nombra al vaso ceremonial de madera tallada empleado en pares (yanantin) para brindar con chicha (aqha) en rituales de reciprocidad.',
+  'https://commons.wikimedia.org/wiki/File:Cup_(Qero).jpg'
+FROM objetos o
+WHERE o.commons_title = 'File:Cup (Qero).jpg'
+  AND NOT EXISTS (
+    SELECT 1 FROM aportes_comunitarios a
+    WHERE a.tipo = 'nombre_originario'
+      AND LOWER(a.idioma) = 'qu'
+      AND a.referencia_url = 'https://commons.wikimedia.org/wiki/File:Cup_(Qero).jpg'
+  )
+LIMIT 1;
+
+INSERT INTO aportes_comunitarios (
+  objeto_id, artwork_external_id, autor_nombre, comunidad_o_rol, tipo, idioma, contenido, referencia_url
+)
+SELECT
+  o.id,
+  CASE
+    WHEN o.numero_inventario IS NOT NULL THEN 'birmingham-' || REGEXP_REPLACE(o.numero_inventario, '[^a-zA-Z0-9]+', '-', 'g')
+    ELSE 'birmingham-db-' || o.id
+  END,
+  'Citlali Hernández Téllez',
+  'Traductora náhuatl y divulgadora de iconografía mesoamericana',
+  'nombre_originario',
+  'nah',
+  'Huehueteotl (Xiuhtecuhtli) — En náhuatl clásico significa literalmente "Dios Viejo" (huehue = anciano, teotl = deidad/energía sagrada), patrono del fuego del hogar y del centro del mundo.',
+  'https://commons.wikimedia.org/wiki/File:Head_of_Old_God,_Huehueteotl.jpg'
+FROM objetos o
+WHERE o.commons_title = 'File:Head of Old God, Huehueteotl.jpg'
+  AND NOT EXISTS (
+    SELECT 1 FROM aportes_comunitarios a
+    WHERE a.tipo = 'nombre_originario'
+      AND LOWER(a.idioma) = 'nah'
+      AND a.referencia_url = 'https://commons.wikimedia.org/wiki/File:Head_of_Old_God,_Huehueteotl.jpg'
+  )
+LIMIT 1;
+
+INSERT INTO aportes_comunitarios (
+  objeto_id, artwork_external_id, autor_nombre, comunidad_o_rol, tipo, idioma, contenido, referencia_url
+)
+SELECT
+  o.id,
+  'mchap-' || COALESCE(NULLIF(REGEXP_REPLACE(o.numero_inventario, '[^a-zA-Z0-9]+', '-', 'g'), ''), 'db-' || o.id),
+  'Millaray Nahuelpán',
+  'Mediadora cultural mapuche (Ngulumapu / Santiago)',
+  'nombre_originario',
+  'arn',
+  'Chemamüll (che = persona, mamüll = madera) — En mapudungun designa a la "persona de madera" tallada en roble pellín que señaliza y acompaña el descanso espiritual en los eltun (cementerios mapuches).',
+  'https://commons.wikimedia.org/wiki/File:Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg'
+FROM objetos o
+WHERE o.commons_title = 'File:Santiago museo de arte precolombino chemamull mapuche.jpg'
+  AND NOT EXISTS (
+    SELECT 1 FROM aportes_comunitarios a
+    WHERE a.tipo = 'nombre_originario'
+      AND LOWER(a.idioma) = 'arn'
+      AND a.referencia_url = 'https://commons.wikimedia.org/wiki/File:Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg'
+  )
+LIMIT 1;
+
+INSERT INTO aportes_comunitarios (
+  objeto_id, artwork_external_id, autor_nombre, comunidad_o_rol, tipo, idioma, contenido, referencia_url
+)
+SELECT
+  o.id,
+  'rietberg-2025-1171',
+  'Colectivo Textil Qhapaq',
+  'Tejedoras e investigadoras textiles andinas, Cusco',
+  'contexto_cultural',
+  'es',
+  'En los textiles compuestos del Horizonte Tardío, la unión de cuatro paños responde tanto a técnicas de telar de cintura como a una lógica ceremonial de dualidad y complementariedad (yanantin).',
+  'https://rietberg.ch/sammlungen/2025-1171'
+FROM objetos o
+WHERE o.numero_inventario = '2025.1171'
+  AND NOT EXISTS (
+    SELECT 1 FROM aportes_comunitarios a
+    WHERE a.artwork_external_id = 'rietberg-2025-1171'
+      AND a.tipo = 'contexto_cultural'
+  )
+LIMIT 1;
+
+INSERT INTO aportes_comunitarios (
+  objeto_id, artwork_external_id, autor_nombre, comunidad_o_rol, tipo, idioma, contenido, referencia_url
+)
+SELECT
+  o.id,
+  'cleveland-1962-32',
+  'Proyecto Epigráfico Usumacinta',
+  'Epigrafistas e historiadores mayas',
+  'nombre_originario',
+  'es',
+  'Los glifos del panel registran el nombre de los escultores K’in Lakam Chahk y Jun Nat Omootz, evidenciando el reconocimiento nominal de artistas cortesanos del Clásico tardío en el río Usumacinta.',
+  'https://clevelandart.org/art/1962.32'
+FROM objetos o
+WHERE o.numero_inventario = '1962.32'
+  AND NOT EXISTS (
+    SELECT 1 FROM aportes_comunitarios a
+    WHERE a.artwork_external_id = 'cleveland-1962-32'
+      AND a.tipo = 'nombre_originario'
+  )
+LIMIT 1;
+
+INSERT INTO aportes_comunitarios (
+  objeto_id, artwork_external_id, autor_nombre, comunidad_o_rol, tipo, idioma, contenido, referencia_url
+)
+SELECT
+  o.id,
+  'rietberg-2025-336',
+  'Mesa Curatorial Amatohtli',
+  'Auditoría de colecciones abiertas',
+  'correccion_ficha',
+  'es',
+  'Nota de curaduría abierta: esta pieza de cultura Kuba (República Democrática del Congo) aparece incluida en la categoría de la Colección Reinhart en Wikimedia, pero se excluye del catálogo precolombino americano por coherencia geográfica y cultural.',
+  'https://rietberg.ch/sammlungen/2025-336'
+FROM objetos o
+WHERE o.numero_inventario = '2025.336'
+  AND NOT EXISTS (
+    SELECT 1 FROM aportes_comunitarios a
+    WHERE a.artwork_external_id = 'rietberg-2025-336'
+      AND a.tipo = 'correccion_ficha'
+  )
+LIMIT 1;
 
 COMMIT;

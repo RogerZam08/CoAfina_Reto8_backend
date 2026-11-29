@@ -5,7 +5,8 @@
  *    (reparando hashes MD5 Wikimedia, normalizando alemán residual, asignando QIDs y marcando Kuba 2025.336).
  * 2. Obras Precolombinas CC0 desde Cleveland Museum of Art Open Access API (`catalog_api`).
  * 3. Obras Precolombinas CC BY 3.0 de Birmingham Museum of Art desde Wikimedia Commons (`commons_only`).
- * 4. Aportes comunitarios iniciales para `aportes_comunitarios`.
+ * 4. Obras Precolombinas CC BY-SA de Museo Chileno de Arte Precolombino (Santiago) vía Wikimedia Commons (`commons_only`).
+ * 5. Aportes comunitarios iniciales (incluyendo lenguas originarias) para `aportes_comunitarios`.
  *
  * Uso: bun run scripts/build-snapshot.js [--offline]
  */
@@ -16,8 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const { mapRowToArtwork } = require('../lib/artwork-mapper');
 const { getCoordinatesForRegion } = require('../lib/geography');
+const { DEFAULT_ORIGIN_LANGUAGE_SEEDS } = require('../lib/snapshot-store');
 const { repairWikimediaUrl } = require('../lib/wikimedia-url');
 const { fetchClevelandArtworks, COLLECTION_META: CLEVELAND_META } = require('./sync-cleveland');
+const { fetchMchapArtworks, buildFallbackMchap, COLLECTION_META: MCHAP_META } = require('./sync-mchap');
 
 const SQL_PATH = path.resolve(__dirname, '../museo_rietberg_pg.sql');
 const OUTPUT_PATH = path.resolve(__dirname, '../data/catalog-snapshot.json');
@@ -528,18 +531,6 @@ const SEED_CONTRIBUTIONS = [
     created_at: '2026-11-22T18:10:00.000Z',
   },
   {
-    id: 3,
-    objeto_id: null,
-    artwork_external_id: 'birmingham-bma-1962-cocijo',
-    autor_nombre: 'Xóchitl Martínez',
-    comunidad_o_rol: 'Promotora cultural zapoteca, Valles Centrales de Oaxaca',
-    tipo: 'nombre_originario',
-    idioma: 'es',
-    contenido: 'En zapoteco (diidxazá), Cocijo (Guzii / Pitao Cocijo) representa el rayo y la lluvia vivificante, vínculo esencial entre las tumbas funerarias de Monte Albán, los ancestros y la fertilidad agrícola.',
-    referencia_url: 'https://commons.wikimedia.org/wiki/File:Cocijo.jpg',
-    created_at: '2026-11-24T11:05:00.000Z',
-  },
-  {
     id: 4,
     objeto_id: null,
     artwork_external_id: 'rietberg-2025-336',
@@ -551,6 +542,7 @@ const SEED_CONTRIBUTIONS = [
     referencia_url: 'https://rietberg.ch/sammlungen/2025-336',
     created_at: '2026-11-26T09:00:00.000Z',
   },
+  ...DEFAULT_ORIGIN_LANGUAGE_SEEDS.map((s) => ({ ...s })),
 ];
 
 async function buildSnapshot({ offline = false } = {}) {
@@ -655,7 +647,26 @@ async function buildSnapshot({ offline = false } = {}) {
     birminghamArtworks = buildFallbackBirmingham();
   }
 
-  const allArtworks = [...clevelandArtworks, ...birminghamArtworks, ...rietbergArtworks];
+  let mchapRows = [];
+  if (!offline) {
+    try {
+      mchapRows = await fetchMchapArtworks({ limit: 15 });
+      console.log(`Obras MCHAP Commons obtenidas: ${mchapRows.length}`);
+    } catch (err) {
+      console.warn(`Aviso MCHAP Commons offline fallback: ${err.message}`);
+    }
+  }
+  const mchapArtworks =
+    mchapRows.length > 0
+      ? mchapRows.map((row) => mapRowToArtwork(row)).filter(Boolean)
+      : buildFallbackMchap();
+
+  const allArtworks = [
+    ...clevelandArtworks,
+    ...birminghamArtworks,
+    ...mchapArtworks,
+    ...rietbergArtworks,
+  ];
 
   const snapshot = {
     generated_at: new Date().toISOString(),
@@ -684,6 +695,14 @@ async function buildSnapshot({ offline = false } = {}) {
         country: 'Estados Unidos',
         license: 'CC BY 3.0',
       },
+      {
+        slug: MCHAP_META.slug,
+        nombre: MCHAP_META.nombre,
+        ingestion_channel: MCHAP_META.ingestion_channel,
+        city: MCHAP_META.city,
+        country: MCHAP_META.country,
+        license: MCHAP_META.license,
+      },
     ],
     artworks: allArtworks,
     contributions: SEED_CONTRIBUTIONS,
@@ -701,7 +720,7 @@ if (require.main === module) {
       const precol = snap.artworks.filter((a) => a.is_precolumbian !== false);
       const excluded = snap.artworks.length - precol.length;
       const broken = snap.artworks.filter((a) =>
-        [a.image_full, a.image_thumb_400, a.image_fallback].some((u) => u && u.includes('/7/78/') && !u.includes('2025.1201'))
+        [a.image_full, a.image_thumb_400, a.image_fallback].some((u) => u && u.includes('/7/78/') && repairWikimediaUrl(u) !== u)
       ).length;
       console.log(`Snapshot escrito en ${OUTPUT_PATH}`);
       console.log(`Total obras: ${snap.artworks.length} (precolombinas: ${precol.length}, excluidas: ${excluded}, hashes /7/78/ rotos: ${broken})`);

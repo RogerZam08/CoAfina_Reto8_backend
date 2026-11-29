@@ -8,16 +8,11 @@
     "dev": "bun --watch app.js",
     "test": "bun test",
     "init-schema": "bun run scripts/init-schema.js",
-    "migrate": "bun run scripts/migrate.js",
-    "migrate-colecciones": "bun run scripts/migrate-colecciones.js",
     "sync-commons": "bun run scripts/sync-commons.js",
     "sync-cleveland": "bun run scripts/sync-cleveland.js",
+    "sync-mchap": "bun run scripts/sync-mchap.js",
     "build-snapshot": "bun run scripts/build-snapshot.js",
-    "audit-cultures": "bun run scripts/audit-cultures.js",
-    "download": "bun run scripts/downloadImages.js",
-    "process-local": "bun run scripts/processLocalImages.js",
-    "diagnose-missing": "bun run scripts/diagnoseMissing.js",
-    "upload-cloudinary": "bun run scripts/uploadToCloudinary.js"
+    "audit-cultures": "bun run scripts/audit-cultures.js"
   },
   "keywords": [
     "amatohtli",
@@ -38,11 +33,5 @@
     "helmet": "^8.1.0",
     "morgan": "^1.11.0",
     "pg": "^8.16.3"
-  },
-  "optionalDependencies": {
-    "cli-progress": "^3.12.0",
-    "cloudinary": "^2.10.0",
-    "p-queue": "^9.3.0",
-    "sharp": "^0.35.1"
   }
 }

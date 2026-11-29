@@ -20,6 +20,7 @@ router.get('/openapi.json', APIVIEW.openapiJson);
 router.get('/docs', APIVIEW.docsHtml);
 router.get('/colecciones', APIVIEW.colecciones);
 router.get('/filters', APIVIEW.filters);
+router.get('/themes', APIVIEW.themes);
 router.get('/collections/readiness', APIVIEW.collectionsReadiness);
 router.get('/export/:format', APIVIEW.exportDataset);
 
@@ -38,6 +39,6 @@ router.get('/objects/buscar', APIVIEW.buscar);
 router.get('/wiki/:title', APIVIEW.wiki);
 router.get('/regions', APIVIEW.regions);
 router.get('/proxy', expensiveLimiter, APIVIEW.imageProxy);
-router.get('/check-urls', APIVIEW.checkUrls);
+router.get('/check-urls', expensiveLimiter, APIVIEW.checkUrls);
 
 module.exports = router;

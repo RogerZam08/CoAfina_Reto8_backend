@@ -35,3 +35,15 @@ test('expanded geography handles Mexican cultures, Maya in Mexico, and Kuba Cong
   assert.equal(getCountryFromRegion('Isla de Jaina, Campeche, México', 'Maya'), 'Mexico');
   assert.equal(getCountryFromRegion('República Democrática del Congo', 'Kuba'), 'República Democrática del Congo');
 });
+
+test('expanded geography maps Chilean and Southern/Northern Andean cultures accurately', () => {
+  assert.equal(getCountryFromRegion(null, 'Mapuche'), 'Chile');
+  assert.equal(getCountryFromRegion(null, 'Diaguita'), 'Chile');
+  assert.equal(getCountryFromRegion(null, 'El Vergel'), 'Chile');
+  assert.equal(getCountryFromRegion(null, 'Huentelauquén'), 'Chile');
+  assert.equal(getCountryFromRegion(null, 'Cupisnique'), 'Peru');
+  assert.equal(getCountryFromRegion(null, 'Chorrera'), 'Ecuador');
+  assert.equal(getCountryFromRegion(null, 'Capulí'), 'Ecuador');
+  assert.deepEqual(getCoordinatesForRegion('Araucanía / Centro-Sur de Chile', 'Mapuche'), [-72.5904, -38.7359]);
+  assert.deepEqual(getCoordinatesForRegion('Santiago, Chile', null), [-70.6524, -33.4389]);
+});

@@ -33,12 +33,38 @@ test('resolveRegion avoids blind Andes fallback for non-Andean or unknown origin
   assert.equal(resolveRegion('Origen sin especificar', 'Cultura sin atribución'), 'Región por definir');
 });
 
-test('resolveMuseum maps Rietberg, Cleveland, Birmingham, and unknown collections safely', () => {
+test('resolveMuseum maps Rietberg, Cleveland, Birmingham, MCHAP, and unknown collections safely', () => {
   assert.equal(resolveMuseum({ coleccion_slug: 'cleveland-museum-of-art' }).id, 'cleveland');
   assert.equal(resolveMuseum({ coleccion_slug: 'pre-columbian-art-in-the-birmingham-museum-of-art' }).id, 'birmingham');
+  const mchap = resolveMuseum({ coleccion_slug: 'museo-chileno-de-arte-precolombino' });
+  assert.equal(mchap.id, 'mchap');
+  assert.equal(mchap.country, 'Chile');
+  assert.equal(mchap.city, 'Santiago');
   const unknown = resolveMuseum({ coleccion_slug: 'museo-nacional-mexico', coleccion_nombre: 'MNA México' });
   assert.equal(unknown.id, 'museo-nacional-mexico');
   assert.equal(unknown.name, 'MNA México');
+});
+
+test('mapRowToArtwork maps MCHAP Chilean museum works with deterministic IDs and CC BY-SA 4.0', () => {
+  const mchapItem = mapRowToArtwork({
+    id: 739,
+    coleccion_id: 4,
+    coleccion_slug: 'museo-chileno-de-arte-precolombino',
+    numero_inventario: '93192695',
+    titulo: 'Chemamüll (escultura funeraria mapuche)',
+    estilo_cultura: 'Mapuche',
+    lugar_origen: 'Araucanía / Centro-Sur de Chile',
+    fecha: 'Siglos XVI – XIX (tradición prehispánica mapuche)',
+    imagen_url: 'https://upload.wikimedia.org/wikipedia/commons/7/71/Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg',
+    lat: -33.4389,
+    lon: -70.6524,
+  });
+  assert.equal(mchapItem.id, 'mchap-93192695');
+  assert.equal(mchapItem.museum.id, 'mchap');
+  assert.equal(mchapItem.ingestion_channel, 'commons_only');
+  assert.equal(mchapItem.license, 'CC BY-SA 4.0');
+  assert.equal(mchapItem.region, 'Andes');
+  assert.equal(resolveRegion('Valle del Ulúa, Honduras', 'Maya-Ulúa'), 'Mesoamérica');
 });
 
 test('mapRowToArtwork emits coordinates, channel, completeness, and excludes Kuba', () => {
@@ -59,7 +85,7 @@ test('mapRowToArtwork emits coordinates, channel, completeness, and excludes Kub
   assert.equal(kuba.image_full.includes('/7/78/'), false);
 });
 
-test('mapRowToArtwork generates stable birmingham-db-<id> IDs and strips utm_* params', () => {
+test('mapRowToArtwork unifies canonical Birmingham IDs with snapshot and strips utm_* params', () => {
   const bma = mapRowToArtwork({
     id: 685,
     coleccion_id: 2,
@@ -71,10 +97,23 @@ test('mapRowToArtwork generates stable birmingham-db-<id> IDs and strips utm_* p
     imagen_url: 'https://upload.wikimedia.org/wikipedia/commons/a/ac/Cup_%28Qero%29.jpg?utm_source=commons.wikimedia.org&utm_content=original',
     thumb_url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ac/Cup_%28Qero%29.jpg/960px-Cup_%28Qero%29.jpg?utm_source=commons.wikimedia.org&utm_content=thumbnail',
   });
-  assert.equal(bma.id, 'birmingham-db-685');
+  assert.equal(bma.id, 'birmingham-bma-qero-inca');
+  assert.equal(bma.db_id, 685);
+  assert.equal(bma.inventory_number, 'BMA-QERO-INCA');
   assert.equal(bma.title_es, 'Vaso ceremonial inca (Qero)');
   assert.equal(bma.date_label, '18th century');
   assert.deepEqual([bma.date_start, bma.date_end], [1701, 1800]);
   assert.equal(bma.image_full.includes('utm_source'), false);
   assert.equal(bma.image_thumb_400.includes('utm_source'), false);
+
+  const unmapped = mapRowToArtwork({
+    id: 999,
+    coleccion_id: 2,
+    coleccion_slug: 'pre-columbian-art-in-the-birmingham-museum-of-art',
+    titulo: 'Uncatalogued Piece',
+    numero_inventario: null,
+    imagen_url: 'https://upload.wikimedia.org/wikipedia/commons/a/ab/Unknown_piece_example.jpg',
+  });
+  assert.equal(unmapped.id, 'birmingham-db-999');
+  assert.equal(unmapped.db_id, 999);
 });

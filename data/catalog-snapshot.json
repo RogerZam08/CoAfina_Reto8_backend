@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-28T23:45:41.935Z",
+  "generated_at": "2026-11-29T03:17:10.668Z",
   "collections": [
     {
       "slug": "anne-marie-und-caspar-reinhart-collection-at-museum-rietberg-zurich",
@@ -24,6 +24,14 @@
       "city": "Birmingham",
       "country": "Estados Unidos",
       "license": "CC BY 3.0"
+    },
+    {
+      "slug": "museo-chileno-de-arte-precolombino",
+      "nombre": "Museo Chileno de Arte Precolombino",
+      "ingestion_channel": "commons_only",
+      "city": "Santiago",
+      "country": "Chile",
+      "license": "CC BY-SA 4.0"
     }
   ],
   "artworks": [
@@ -2532,6 +2540,681 @@
       "coordinates": {
         "lat": 4.5709,
         "lon": -74.2973
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-93192695",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Chemamüll (escultura funeraria mapuche)",
+      "title_original": "Chemamüll, statues de bois de culture Mapuche",
+      "title_original_lang": "fr",
+      "culture": "Mapuche",
+      "place_of_origin": "Araucanía / Centro-Sur de Chile",
+      "region": "Andes",
+      "date_start": 1500,
+      "date_end": 1850,
+      "date_label": "Siglos XVI – XIX (tradición prehispánica mapuche)",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Escultura funeraria en madera",
+      "material": "Madera tallada (roble pellín)",
+      "dimensions": "Escala monumental (no publicadas en ficha Commons)",
+      "inventory_number": "93192695",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/71/Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg/960px-Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/7/71/Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Velvet · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Chemamüll, statues de bois de culture Mapuche",
+      "featured": true,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -33.4389,
+        "lon": -70.6524
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-79242034",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Jarro pato cerámico Diaguita",
+      "title_original": "Jarro pato, vasija de cerámica de la cultura diaguita",
+      "title_original_lang": "es",
+      "culture": "Diaguita",
+      "place_of_origin": "Norte Chico (Coquimbo / Atacama), Chile",
+      "region": "Andes",
+      "date_start": 1000,
+      "date_end": 1536,
+      "date_label": "1000 – 1536 d. C.",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Vasija zoomorfa",
+      "material": "Cerámica modelada con engobe rojo, blanco y negro",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "79242034",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Jarro_pato.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Jarro_pato.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c7/Jarro_pato.jpg/960px-Jarro_pato.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Jarro_pato.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Warko · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Jarro pato, vasija de cerámica de la cultura diaguita, en el Museo Chileno de Arte Precolombino, Santiago de Chile ( Ficha ).",
+      "featured": true,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -29.9533,
+        "lon": -71.3395
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-157389315",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Quipu inca de registro contable y narrativo",
+      "title_original": "Quipu Museo chileno de Arte Precolombino",
+      "title_original_lang": "es",
+      "culture": "Inca",
+      "place_of_origin": "Andes Centrales / Norte de Chile",
+      "region": "Andes",
+      "date_start": 1438,
+      "date_end": 1533,
+      "date_label": "1438 – 1533 d. C.",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Instrumento mnemotécnico textil",
+      "material": "Cuerdas anudadas de algodón y fibra de camélido",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "157389315",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Quipu_Museo_Arte_Precolombino.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Quipu_Museo_Arte_Precolombino.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Quipu_Museo_Arte_Precolombino.jpg/960px-Quipu_Museo_Arte_Precolombino.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/f/f9/Quipu_Museo_Arte_Precolombino.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Yastay · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Quipu Museo chileno de Arte Precolombino",
+      "featured": true,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -13.5319,
+        "lon": -71.9675
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-157388865",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Urna cerámica estilo El Vergel",
+      "title_original": "Cerámica estilo El Vergel Museo Arte Precolombino",
+      "title_original_lang": "es",
+      "culture": "El Vergel",
+      "place_of_origin": "Araucanía y Biobío, Sur de Chile",
+      "region": "Andes",
+      "date_start": 1000,
+      "date_end": 1550,
+      "date_label": "1000 – 1550 d. C.",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Vasija cerámica",
+      "material": "Cerámica engobada con decoración geométrica bicolor",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "157388865",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cer%C3%A1mica_estilo_El_Vergel_Museo_Arte_Precolombino_01.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Cer%C3%A1mica_estilo_El_Vergel_Museo_Arte_Precolombino_01.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bf/Cer%C3%A1mica_estilo_El_Vergel_Museo_Arte_Precolombino_01.jpg/960px-Cer%C3%A1mica_estilo_El_Vergel_Museo_Arte_Precolombino_01.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/b/bf/Cer%C3%A1mica_estilo_El_Vergel_Museo_Arte_Precolombino_01.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Yastay · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Cerámica estilo El Vergel Museo Arte Precolombino",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -37.8,
+        "lon": -72.71
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-157388950",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Vasija cerámica estilo Gorbea (Pitrén tardío)",
+      "title_original": "Cerámica estilo Gorbea con incorporación de loza",
+      "title_original_lang": "es",
+      "culture": "Gorbea",
+      "place_of_origin": "Araucanía / Cautín, Sur de Chile",
+      "region": "Andes",
+      "date_start": 1200,
+      "date_end": 1600,
+      "date_label": "1200 – 1600 d. C.",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Vasija ceremonial",
+      "material": "Cerámica engobada con incrustaciones",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "157388950",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cer%C3%A1mica_estilo_Gorbea_Museo_Arte_Precolombino_01.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Cer%C3%A1mica_estilo_Gorbea_Museo_Arte_Precolombino_01.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Cer%C3%A1mica_estilo_Gorbea_Museo_Arte_Precolombino_01.jpg/960px-Cer%C3%A1mica_estilo_Gorbea_Museo_Arte_Precolombino_01.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Cer%C3%A1mica_estilo_Gorbea_Museo_Arte_Precolombino_01.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Yastay · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Cerámica estilo Gorbea con incorporación de loza. Museo chileno de Arte Precolombino",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -39.1,
+        "lon": -72.68
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-157389256",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Conjunto de aríbalos y platos Diaguita-Inca",
+      "title_original": "Colección cerámica Inca Diaguita Museo chileno de Arte Precolombino",
+      "title_original_lang": "es",
+      "culture": "Diaguita-Inca",
+      "place_of_origin": "Norte Chico, Chile",
+      "region": "Andes",
+      "date_start": 1470,
+      "date_end": 1536,
+      "date_label": "1470 – 1536 d. C.",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Conjunto cerámico",
+      "material": "Cerámica polícroma con iconografía geométrica",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "157389256",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Colecci%C3%B3n_cer%C3%A1mica_Inca_Diaguita_Museo_Arte_Precolombino_01.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Colecci%C3%B3n_cer%C3%A1mica_Inca_Diaguita_Museo_Arte_Precolombino_01.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Colecci%C3%B3n_cer%C3%A1mica_Inca_Diaguita_Museo_Arte_Precolombino_01.jpg/960px-Colecci%C3%B3n_cer%C3%A1mica_Inca_Diaguita_Museo_Arte_Precolombino_01.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Colecci%C3%B3n_cer%C3%A1mica_Inca_Diaguita_Museo_Arte_Precolombino_01.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Yastay · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Colección cerámica Inca Diaguita Museo chileno de Arte Precolombino",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -13.5319,
+        "lon": -71.9675
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-157389135",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Insignias líticas clava mapuche (toki / clava)",
+      "title_original": "Colección piedras clava mapuche en el Museo chileno de Arte Precolombino",
+      "title_original_lang": "es",
+      "culture": "Mapuche",
+      "place_of_origin": "Centro-Sur de Chile",
+      "region": "Andes",
+      "date_start": 1000,
+      "date_end": 1600,
+      "date_label": "1000 – 1600 d. C.",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Insignia ceremonial lítica",
+      "material": "Piedra pulida (basalto y esteatita)",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "157389135",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Colecci%C3%B3n_piedras_clava_Museo_Arte_Precolombino_01.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Colecci%C3%B3n_piedras_clava_Museo_Arte_Precolombino_01.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b8/Colecci%C3%B3n_piedras_clava_Museo_Arte_Precolombino_01.jpg/960px-Colecci%C3%B3n_piedras_clava_Museo_Arte_Precolombino_01.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Colecci%C3%B3n_piedras_clava_Museo_Arte_Precolombino_01.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Yastay · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Colección piedras clava mapuche en el Museo chileno de Arte Precolombino",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -38.7359,
+        "lon": -72.5904
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-157389008",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Litos geométricos arcaicos de la cultura Huentelauquén",
+      "title_original": "Litos geométricos Museo chileno de Arte Precolombino",
+      "title_original_lang": "es",
+      "culture": "Huentelauquén",
+      "place_of_origin": "Costa de Coquimbo / Choapa, Chile",
+      "region": "Andes",
+      "date_start": -8000,
+      "date_end": -4000,
+      "date_label": "8000 – 4000 a. C.",
+      "era": "Formativo temprano",
+      "object_type": "Objeto lítico geométrico",
+      "material": "Piedra tallada y pulida",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "157389008",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Litos_geom%C3%A9tricos_Museo_Arte_Precolombino_01.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Litos_geom%C3%A9tricos_Museo_Arte_Precolombino_01.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3b/Litos_geom%C3%A9tricos_Museo_Arte_Precolombino_01.jpg/960px-Litos_geom%C3%A9tricos_Museo_Arte_Precolombino_01.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/3/3b/Litos_geom%C3%A9tricos_Museo_Arte_Precolombino_01.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Yastay · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Litos geométricos Museo chileno de Arte Precolombino",
+      "featured": true,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -31.58,
+        "lon": -71.54
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-8965153",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Botella asa estribo con chirimoyas (Cupisnique)",
+      "title_original": "Cherimoya bottle from the Cupisnique culture",
+      "title_original_lang": "en",
+      "culture": "Cupisnique",
+      "place_of_origin": "Costa Norte, Perú",
+      "region": "Andes",
+      "date_start": -1200,
+      "date_end": -200,
+      "date_label": "1200 – 200 a. C.",
+      "era": "Preclásico y Formativo tardío",
+      "object_type": "Botella asa estribo",
+      "material": "Cerámica escultórica monocroma bruñida",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "8965153",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Cherimoya_bottle_Cupisnique_pre-columbian_santiago.JPG",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Cherimoya_bottle_Cupisnique_pre-columbian_santiago.JPG",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Cherimoya_bottle_Cupisnique_pre-columbian_santiago.JPG/960px-Cherimoya_bottle_Cupisnique_pre-columbian_santiago.JPG",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/7/78/Cherimoya_bottle_Cupisnique_pre-columbian_santiago.JPG",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 3.0",
+      "credits": "Fotografía: Bkwillwm · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Cherimoya bottle from the Cupisnique culture. Pre-Columbian Art Museum in Santiago, Chile.",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -8.1116,
+        "lon": -79.0286
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-64396377",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Botella escultórica zoomorfa de coatí (Chorrera)",
+      "title_original": "Bouteille (culture Chorrera) représentant un coati",
+      "title_original_lang": "fr",
+      "culture": "Chorrera",
+      "place_of_origin": "Costa del Ecuador",
+      "region": "Andes",
+      "date_start": -1300,
+      "date_end": -300,
+      "date_label": "1300 – 300 a. C.",
+      "era": "Preclásico y Formativo tardío",
+      "object_type": "Botella escultórica",
+      "material": "Cerámica modelada, pintada y bruñida",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "64396377",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Coati_Cultura_Chorrera_01.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Coati_Cultura_Chorrera_01.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3d/Coati_Cultura_Chorrera_01.jpg/960px-Coati_Cultura_Chorrera_01.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Coati_Cultura_Chorrera_01.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Awkiku · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Bouteille (culture Chorrera) représentant un coati. Céramique modelée, peinte et polie. Exposée au Musée chilien d'art précolombien.",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -1.85,
+        "lon": -79.9
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-8965420",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Escultura cerámica de contorsionista (Capulí)",
+      "title_original": "Capulí ceramic sculpture of a contortionist",
+      "title_original_lang": "en",
+      "culture": "Capulí",
+      "place_of_origin": "Carchi / Nariño, Andes Septentrionales",
+      "region": "Andes",
+      "date_start": 800,
+      "date_end": 1500,
+      "date_label": "800 – 1500 d. C.",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Figura cerámica antropomorfa",
+      "material": "Cerámica pintada con técnica negativa",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "8965420",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Capul%C3%AD_contortionist_Santiago.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Capul%C3%AD_contortionist_Santiago.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b7/Capul%C3%AD_contortionist_Santiago.jpg/960px-Capul%C3%AD_contortionist_Santiago.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Capul%C3%AD_contortionist_Santiago.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 3.0",
+      "credits": "Fotografía: Bkwillwm · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "A Capulí ceramic sculpture of a contortionist in the Chilean Pre-Columbian Art Museum in Santiago. 800 to 1500 AD. #2111.",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": 0.6667,
+        "lon": -77.9167
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-64396145",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Adornos ceremoniales de concha Spondylus (mullu)",
+      "title_original": "Ornements précolombiens (collier, boucles d'oreilles) faits de spondyles",
+      "title_original_lang": "fr",
+      "culture": "Culturas Andinas / Costa Pacífico",
+      "place_of_origin": "Costa del Pacífico Sur / Andes",
+      "region": "Andes",
+      "date_start": -500,
+      "date_end": 1500,
+      "date_label": "500 a. C. – 1500 d. C.",
+      "era": "Intermedio temprano",
+      "object_type": "Collar y orejeras ceremoniales",
+      "material": "Concha marina Spondylus princeps trabajada",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "64396145",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Joyas_precolombinas_Spondylus.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Joyas_precolombinas_Spondylus.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/92/Joyas_precolombinas_Spondylus.jpg/960px-Joyas_precolombinas_Spondylus.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/9/92/Joyas_precolombinas_Spondylus.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Awkiku · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Ornements précolombiens (collier, boucles d'oreilles) faits de spondyles, avec deux coquillages de ce genre (Spondylus). Eposition permanente du Musée chilien d'art précolombien (Santiago du Chili)",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -33.4389,
+        "lon": -70.6524
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-49625497",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Vaso trípode polícromo con personajes (Maya-Ulúa)",
+      "title_original": "Vaso trípode, con personajes, cerámica, cultura Maya-Ulúa (Honduras)",
+      "title_original_lang": "es",
+      "culture": "Maya-Ulúa",
+      "place_of_origin": "Valle del Ulúa, Honduras",
+      "region": "Mesoamérica",
+      "date_start": 600,
+      "date_end": 900,
+      "date_label": "600 – 900 d. C.",
+      "era": "Clásico tardío",
+      "object_type": "Vaso trípode cerámico",
+      "material": "Cerámica polícroma con engobe naranja y rojo",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "49625497",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Vaso_tr%C3%ADpode,_con_personajes,_cer%C3%A1mica,_cultura_Maya-Ul%C3%BAa_(Honduras),_Museo_Chileno_de_Arte_Precolombino,_Santiago,_Chile.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Vaso_tr%C3%ADpode,_con_personajes,_cer%C3%A1mica,_cultura_Maya-Ul%C3%BAa_(Honduras),_Museo_Chileno_de_Arte_Precolombino,_Santiago,_Chile.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Vaso_tr%C3%ADpode%2C_con_personajes%2C_cer%C3%A1mica%2C_cultura_Maya-Ul%C3%BAa_(Honduras)%2C_Museo_Chileno_de_Arte_Precolombino%2C_Santiago%2C_Chile.jpg/960px-Vaso_tr%C3%ADpode%2C_con_personajes%2C_cer%C3%A1mica%2C_cultura_Maya-Ul%C3%BAa_(Honduras)%2C_Museo_Chileno_de_Arte_Precolombino%2C_Santiago%2C_Chile.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/7/75/Vaso_tr%C3%ADpode%2C_con_personajes%2C_cer%C3%A1mica%2C_cultura_Maya-Ul%C3%BAa_(Honduras)%2C_Museo_Chileno_de_Arte_Precolombino%2C_Santiago%2C_Chile.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: CARLOS TEIXIDOR CADENAS · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "En territorios cercanos a la frontera maya, al oeste de Honduras, entre los años 600 y 900 d. C., se desarrolló una alfarería con influencia maya. Este vaso trípode está inventariado con el número 0414 en el Museo Chileno de Arte Precolombino, en la ciudad de Santiago de Chile.",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": 15.3,
+        "lon": -87.95
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-8965212",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Escultura cerámica de Xipe Tótec (Altiplano Central)",
+      "title_original": "Toltec ceramic statue of Xipe Totec",
+      "title_original_lang": "en",
+      "culture": "Tolteca / Mexica",
+      "place_of_origin": "Altiplano Central, México",
+      "region": "Mesoamérica",
+      "date_start": 900,
+      "date_end": 1200,
+      "date_label": "900 – 1200 d. C.",
+      "era": "Posclásico e Intermedio tardío",
+      "object_type": "Escultura cerámica ceremonial",
+      "material": "Barro cocido modelado e inciso",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "8965212",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Xipe_Totec_from_Chilean_Museum_of_Pre-Columbian_Art.JPG",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Xipe_Totec_from_Chilean_Museum_of_Pre-Columbian_Art.JPG",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Xipe_Totec_from_Chilean_Museum_of_Pre-Columbian_Art.JPG/960px-Xipe_Totec_from_Chilean_Museum_of_Pre-Columbian_Art.JPG",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/d/de/Xipe_Totec_from_Chilean_Museum_of_Pre-Columbian_Art.JPG",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 3.0",
+      "credits": "Fotografía: Bkwillwm · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Toltec ceramic statue of Xipe Totec, the flayed-skin god. In the Chilean Museum of Pre-Columbian Art. c. 900 to 1200 CE",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": 23.6345,
+        "lon": -102.5528
+      },
+      "is_precolumbian": true,
+      "completeness_score": 80,
+      "metadata_gaps": [
+        "dimensiones",
+        "wikidata_qid"
+      ]
+    },
+    {
+      "id": "mchap-64396246",
+      "museum": {
+        "id": "mchap",
+        "name": "Museo Chileno de Arte Precolombino",
+        "city": "Santiago",
+        "country": "Chile"
+      },
+      "title_es": "Espejo ceremonial de antracita pulida (Chavín)",
+      "title_original": "Miroir précolombien en Anthracite. Culture Chavin",
+      "title_original_lang": "fr",
+      "culture": "Chavín",
+      "place_of_origin": "Andes Centrales, Perú",
+      "region": "Andes",
+      "date_start": -1000,
+      "date_end": -400,
+      "date_label": "1000 – 400 a. C.",
+      "era": "Preclásico y Formativo tardío",
+      "object_type": "Espejo ritual lítico",
+      "material": "Antracita tallada y pulida a espejo",
+      "dimensions": "No publicadas en ficha Commons",
+      "inventory_number": "64396246",
+      "source_url": "https://commons.wikimedia.org/wiki/File:Miroir_Anthracite_Precolombien.jpg",
+      "wikidata_qid": null,
+      "commons_url": "https://commons.wikimedia.org/wiki/File:Miroir_Anthracite_Precolombien.jpg",
+      "image_thumb_400": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2b/Miroir_Anthracite_Precolombien.jpg/960px-Miroir_Anthracite_Precolombien.jpg",
+      "image_full": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Miroir_Anthracite_Precolombien.jpg",
+      "dominant_tone": "#8f7d6a",
+      "license": "CC BY-SA 4.0",
+      "credits": "Fotografía: Awkiku · Museo Chileno de Arte Precolombino (Santiago, Chile)",
+      "description_es": "Miroir précolombien en Anthracite. Culture Chavin (1000AJC-400AJC). Exposition permanente du Musée d'art précolombien de Santiago du Chili.",
+      "featured": false,
+      "ingestion_channel": "commons_only",
+      "theme_slug": "arte-precolombino",
+      "coordinates": {
+        "lat": -9.5936,
+        "lon": -77.1778
       },
       "is_precolumbian": true,
       "completeness_score": 80,
@@ -11018,8 +11701,8 @@
       "ingestion_channel": "wikidata_commons",
       "theme_slug": "arte-precolombino",
       "coordinates": {
-        "lat": -1.8312,
-        "lon": -78.1834
+        "lat": -1.85,
+        "lon": -79.9
       },
       "is_precolumbian": true,
       "completeness_score": 100,
@@ -11928,8 +12611,8 @@
       "ingestion_channel": "wikidata_commons",
       "theme_slug": "arte-precolombino",
       "coordinates": {
-        "lat": -1.8312,
-        "lon": -78.1834
+        "lat": -1.85,
+        "lon": -79.9
       },
       "is_precolumbian": true,
       "completeness_score": 100,
@@ -13779,8 +14462,8 @@
       "ingestion_channel": "wikidata_commons",
       "theme_slug": "arte-precolombino",
       "coordinates": {
-        "lat": -1.8312,
-        "lon": -78.1834
+        "lat": -1.85,
+        "lon": -79.9
       },
       "is_precolumbian": true,
       "completeness_score": 100,
@@ -14254,8 +14937,8 @@
       "ingestion_channel": "wikidata_commons",
       "theme_slug": "arte-precolombino",
       "coordinates": {
-        "lat": -9.19,
-        "lon": -75.0152
+        "lat": -7.41,
+        "lon": -79.41
       },
       "is_precolumbian": true,
       "completeness_score": 100,
@@ -14383,8 +15066,8 @@
       "ingestion_channel": "wikidata_commons",
       "theme_slug": "arte-precolombino",
       "coordinates": {
-        "lat": -1.8312,
-        "lon": -78.1834
+        "lat": -1.85,
+        "lon": -79.9
       },
       "is_precolumbian": true,
       "completeness_score": 100,
@@ -15728,8 +16411,8 @@
       "ingestion_channel": "wikidata_commons",
       "theme_slug": "arte-precolombino",
       "coordinates": {
-        "lat": -1.8312,
-        "lon": -78.1834
+        "lat": -1.85,
+        "lon": -79.9
       },
       "is_precolumbian": true,
       "completeness_score": 100,
@@ -15816,8 +16499,8 @@
       "ingestion_channel": "wikidata_commons",
       "theme_slug": "arte-precolombino",
       "coordinates": {
-        "lat": -1.8312,
-        "lon": -78.1834
+        "lat": -1.85,
+        "lon": -79.9
       },
       "is_precolumbian": true,
       "completeness_score": 100,
@@ -22129,8 +22812,8 @@
       "ingestion_channel": "wikidata_commons",
       "theme_slug": "arte-precolombino",
       "coordinates": {
-        "lat": -9.19,
-        "lon": -75.0152
+        "lat": -7.41,
+        "lon": -79.41
       },
       "is_precolumbian": true,
       "completeness_score": 100,
@@ -32101,18 +32784,6 @@
       "created_at": "2026-11-22T18:10:00.000Z"
     },
     {
-      "id": 3,
-      "objeto_id": null,
-      "artwork_external_id": "birmingham-bma-1962-cocijo",
-      "autor_nombre": "Xóchitl Martínez",
-      "comunidad_o_rol": "Promotora cultural zapoteca, Valles Centrales de Oaxaca",
-      "tipo": "nombre_originario",
-      "idioma": "es",
-      "contenido": "En zapoteco (diidxazá), Cocijo (Guzii / Pitao Cocijo) representa el rayo y la lluvia vivificante, vínculo esencial entre las tumbas funerarias de Monte Albán, los ancestros y la fertilidad agrícola.",
-      "referencia_url": "https://commons.wikimedia.org/wiki/File:Cocijo.jpg",
-      "created_at": "2026-11-24T11:05:00.000Z"
-    },
-    {
       "id": 4,
       "objeto_id": null,
       "artwork_external_id": "rietberg-2025-336",
@@ -32123,6 +32794,54 @@
       "contenido": "Nota de curaduría abierta: esta pieza de cultura Kuba (República Democrática del Congo) aparece incluida en la categoría de la Colección Reinhart en Wikimedia, pero se excluye del catálogo precolombino americano por coherencia geográfica y cultural.",
       "referencia_url": "https://rietberg.ch/sammlungen/2025-336",
       "created_at": "2026-11-26T09:00:00.000Z"
+    },
+    {
+      "id": 901,
+      "objeto_id": null,
+      "artwork_external_id": "birmingham-bma-1962-cocijo",
+      "autor_nombre": "Xóchitl Martínez",
+      "comunidad_o_rol": "Promotora cultural zapoteca, Valles Centrales de Oaxaca",
+      "tipo": "nombre_originario",
+      "idioma": "zap",
+      "contenido": "Pitao Cocijo / Guzii — En zapoteco (diidxazá), Cocijo nombra al rayo y la lluvia fertilizadora que enlaza los linajes de Monte Albán con el ciclo agrícola del maíz.",
+      "referencia_url": "https://commons.wikimedia.org/wiki/File:Cocijo.jpg",
+      "created_at": "2026-11-24T11:05:00.000Z"
+    },
+    {
+      "id": 902,
+      "objeto_id": null,
+      "artwork_external_id": "birmingham-bma-qero-inca",
+      "autor_nombre": "Marisol Quispe Huamán",
+      "comunidad_o_rol": "Investigadora quechuahablante de cultura material andina, Cusco",
+      "tipo": "nombre_originario",
+      "idioma": "qu",
+      "contenido": "Qiru (Qero) — En quechua (runasimi), nombra al vaso ceremonial de madera tallada empleado en pares (yanantin) para brindar con chicha (aqha) en rituales de reciprocidad.",
+      "referencia_url": "https://commons.wikimedia.org/wiki/File:Cup_(Qero).jpg",
+      "created_at": "2026-11-25T10:15:00.000Z"
+    },
+    {
+      "id": 903,
+      "objeto_id": null,
+      "artwork_external_id": "birmingham-bma-huehueteotl",
+      "autor_nombre": "Citlali Hernández Téllez",
+      "comunidad_o_rol": "Traductora náhuatl y divulgadora de iconografía mesoamericana",
+      "tipo": "nombre_originario",
+      "idioma": "nah",
+      "contenido": "Huehueteotl (Xiuhtecuhtli) — En náhuatl clásico significa literalmente \"Dios Viejo\" (huehue = anciano, teotl = deidad/energía sagrada), patrono del fuego del hogar y del centro del mundo.",
+      "referencia_url": "https://commons.wikimedia.org/wiki/File:Head_of_Old_God,_Huehueteotl.jpg",
+      "created_at": "2026-11-25T16:40:00.000Z"
+    },
+    {
+      "id": 904,
+      "objeto_id": null,
+      "artwork_external_id": "mchap-93192695",
+      "autor_nombre": "Millaray Nahuelpán",
+      "comunidad_o_rol": "Mediadora cultural mapuche (Ngulumapu / Santiago)",
+      "tipo": "nombre_originario",
+      "idioma": "arn",
+      "contenido": "Chemamüll (che = persona, mamüll = madera) — En mapudungun designa a la \"persona de madera\" tallada en roble pellín que señaliza y acompaña el descanso espiritual en los eltun (cementerios mapuches).",
+      "referencia_url": "https://commons.wikimedia.org/wiki/File:Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg",
+      "created_at": "2026-11-27T12:20:00.000Z"
     }
   ]
 }

@@ -12,6 +12,7 @@ const { _internals } = require('../views/api-view');
 
 async function withServer(fn) {
   resetSnapshotStore();
+  _internals.invalidateCatalogCache();
   const app = createApp();
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -32,18 +33,25 @@ test('HTTP integration: health, artworks filtering/pagination, Kuba exclusion, r
     const health = await healthResp.json();
     assert.equal(health.status, 'ok');
     assert.equal(health.mode, 'snapshot');
-    assert.equal(health.collections.length, 3);
-    assert.deepEqual(health.collections.map((c) => c.slug).sort(), ['birmingham', 'cleveland', 'rietberg']);
+    assert.equal(health.collections.length, 4);
+    assert.deepEqual(health.collections.map((c) => c.slug).sort(), ['birmingham', 'cleveland', 'mchap', 'rietberg']);
 
     const listResp = await fetch(`${base}/api/artworks`);
     assert.equal(listResp.status, 200);
     assert.equal(listResp.headers.get('x-data-source'), 'snapshot');
     const artworks = await listResp.json();
-    assert.ok(Array.isArray(artworks) && artworks.length >= 700);
+    assert.ok(Array.isArray(artworks) && artworks.length >= 750);
     assert.equal(artworks.some((a) => a.inventory_number === '2025.336'), false);
     assert.equal(artworks.some((a) => a.museum.id === 'birmingham'), true);
     assert.equal(artworks.some((a) => a.museum.id === 'cleveland'), true);
+    assert.equal(artworks.some((a) => a.museum.id === 'mchap'), true);
     assert.equal(artworks.some((a) => a.museum.id === 'rietberg'), true);
+
+    const mchapResp = await fetch(`${base}/api/artworks?museum=mchap`);
+    assert.equal(mchapResp.status, 200);
+    const mchapList = await mchapResp.json();
+    assert.equal(mchapList.length, 15);
+    assert.equal(mchapList.every((a) => a.museum.country === 'Chile' && a.ingestion_channel === 'commons_only'), true);
 
     const sample = artworks[0];
     assert.ok('coordinates' in sample);
@@ -61,7 +69,22 @@ test('HTTP integration: health, artworks filtering/pagination, Kuba exclusion, r
     const readyResp = await fetch(`${base}/api/collections/readiness`);
     assert.equal(readyResp.status, 200);
     const ready = await readyResp.json();
-    assert.equal(ready.collections.length, 3);
+    assert.equal(ready.collections.length, 4);
+
+    const themesEsResp = await fetch(`${base}/api/themes?lang=es`);
+    assert.equal(themesEsResp.status, 200);
+    const themesEs = await themesEsResp.json();
+    assert.equal(themesEs.active_theme, 'arte-precolombino');
+    assert.equal(themesEs.themes.length, 3);
+    assert.equal(themesEs.themes[0].status, 'active');
+    assert.equal(themesEs.themes[0].total_museums, 4);
+    assert.ok(themesEs.themes[0].total_artworks >= 750);
+
+    const themesEnResp = await fetch(`${base}/api/themes?lang=en`);
+    assert.equal(themesEnResp.status, 200);
+    const themesEn = await themesEnResp.json();
+    assert.equal(themesEn.themes[0].title, 'Pre-Columbian Art');
+    assert.equal(themesEn.themes[1].status, 'poc');
 
     const csvResp = await fetch(`${base}/api/export/csv?museum=birmingham`);
     assert.equal(csvResp.status, 200);
@@ -80,7 +103,7 @@ test('HTTP integration: upstream colecciones, filters, year_min/year_max, sin_fe
     const colResp = await fetch(`${base}/api/colecciones?lang=en`);
     assert.equal(colResp.status, 200);
     const colData = await colResp.json();
-    assert.equal(colData.total, 3);
+    assert.equal(colData.total, 4);
     assert.ok(colData.colecciones.every((c) => c.short_name && typeof c.total_objetos === 'number'));
 
     const fltResp = await fetch(`${base}/api/filters?lang=en`);
@@ -116,6 +139,30 @@ test('HTTP integration: contributions, ai guide, SSRF rejection, 404 JSON, OpenA
     assert.equal(getContrib.status, 200);
     const contribData = await getContrib.json();
     assert.ok(contribData.total >= 1);
+
+    const arnContrib = await fetch(`${base}/api/artworks/mchap-93192695/contributions?tipo=nombre_originario&idioma=arn`);
+    assert.equal(arnContrib.status, 200);
+    const arnJson = await arnContrib.json();
+    assert.equal(arnJson.total, 1);
+    assert.equal(arnJson.items[0].idioma, 'arn');
+    assert.match(arnJson.items[0].contenido, /Chemamüll/);
+
+    const emptyFilter = await fetch(`${base}/api/artworks/mchap-93192695/contributions?idioma=es`);
+    assert.equal(emptyFilter.status, 200);
+    const emptyFilterJson = await emptyFilter.json();
+    assert.equal(emptyFilterJson.total, 0);
+
+    for (const [id, code] of [
+      ['birmingham-bma-1962-cocijo', 'zap'],
+      ['birmingham-bma-qero-inca', 'qu'],
+      ['birmingham-bma-huehueteotl', 'nah'],
+    ]) {
+      const r = await fetch(`${base}/api/artworks/${id}/contributions?tipo=nombre_originario&idioma=${code}`);
+      assert.equal(r.status, 200);
+      const j = await r.json();
+      assert.equal(j.total, 1);
+      assert.equal(j.items[0].idioma, code);
+    }
 
     const badContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
       method: 'POST',
@@ -175,6 +222,7 @@ test('HTTP integration: contributions, ai guide, SSRF rejection, 404 JSON, OpenA
     assert.equal(spec.openapi, '3.1.0');
     assert.ok(spec.paths['/api/colecciones']);
     assert.ok(spec.paths['/api/filters']);
+    assert.ok(spec.paths['/api/themes']);
 
     const docs = await fetch(`${base}/api/docs`);
     assert.equal(docs.status, 200);

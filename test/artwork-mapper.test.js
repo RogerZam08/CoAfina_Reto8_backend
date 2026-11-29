@@ -78,3 +78,35 @@ test('mapRowToArtwork generates stable birmingham-db-<id> IDs and strips utm_* p
   assert.equal(bma.image_full.includes('utm_source'), false);
   assert.equal(bma.image_thumb_400.includes('utm_source'), false);
 });
+
+test('Birmingham sin inventario institucional queda ausente (no se fabrica COMMONS-/BMA-)', () => {
+  const bma = mapRowToArtwork({
+    id: 16278188,
+    external_id: 'birmingham-bma-1962-cocijo',
+    coleccion_slug: 'pre-columbian-art-in-the-birmingham-museum-of-art',
+    titulo: 'Urna del dios zapoteca Cocijo',
+    numero_inventario: null,
+    url_objeto: 'https://commons.wikimedia.org/wiki/File:Cocijo.jpg',
+    commons_pageid: 16278188,
+    imagen_url: 'https://upload.wikimedia.org/wikipedia/commons/2/29/Cocijo.jpg',
+  });
+  assert.equal(bma.id, 'birmingham-bma-1962-cocijo');
+  assert.equal(bma.inventory_number, '');
+  assert.equal(bma.license, 'CC BY 3.0');
+});
+
+test('Birmingham con inventario confirmado conserva número y enlace del museo', () => {
+  const bma = mapRowToArtwork({
+    id: 16278188,
+    external_id: 'birmingham-bma-1962-cocijo',
+    coleccion_slug: 'pre-columbian-art-in-the-birmingham-museum-of-art',
+    titulo: 'Urna del dios zapoteca Cocijo',
+    numero_inventario: '1965.33',
+    url_objeto: 'https://www.artsbma.org/collection/urn-representing-cosijo-the-god-of-rain/',
+    commons_url: 'https://commons.wikimedia.org/wiki/File:Cocijo.jpg',
+    imagen_url: 'https://upload.wikimedia.org/wikipedia/commons/2/29/Cocijo.jpg',
+  });
+  assert.equal(bma.inventory_number, '1965.33');
+  assert.equal(bma.source_url, 'https://www.artsbma.org/collection/urn-representing-cosijo-the-god-of-rain/');
+  assert.equal(bma.commons_url, 'https://commons.wikimedia.org/wiki/File:Cocijo.jpg');
+});

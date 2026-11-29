@@ -38,9 +38,14 @@ const CURATED_RIETBERG_QIDS = {
   '2025.424': 'Q140161440',
 };
 
+// `ref` es un identificador interno estable (genera el `id` público); NO es un número de inventario.
+// `inventario` solo se rellena cuando el museo lo publica; Commons no lo trae. Si falta, queda ausente.
 const BIRMINGHAM_CURATED_META = {
   'File:Cocijo.jpg': {
-    inv: 'BMA-1962-COCIJO',
+    ref: 'BMA-1962-COCIJO',
+    // Único inventario institucional confirmado ("Museum purchase, 1965.33", artsbma.org).
+    inventario: '1965.33',
+    url_museo: 'https://www.artsbma.org/collection/urn-representing-cosijo-the-god-of-rain/',
     titulo: 'Urna del dios zapoteca Cocijo',
     title_original: 'Urn representing the Zapotec god Cocijo',
     cultura: 'Zapoteca',
@@ -51,7 +56,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: '53,3 × 30,5 × 27,9 cm',
   },
   'File:Head of Old God, Huehueteotl.jpg': {
-    inv: 'BMA-HUEHUETEOTL',
+    ref: 'BMA-HUEHUETEOTL',
     titulo: 'Cabeza del Dios Viejo, Huehuetéotl',
     title_original: 'Head of Old God, Huehueteotl',
     cultura: 'Veracruz Clásico',
@@ -62,7 +67,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: '20,3 × 17,8 × 12,7 cm',
   },
   'File:Ceremonial Knife (Tumi).jpg': {
-    inv: 'BMA-TUMI-SICAN',
+    ref: 'BMA-TUMI-SICAN',
     titulo: 'Cuchillo ceremonial Tumi Sicán',
     title_original: 'Sican ceremonial knife (Tumi)',
     cultura: 'Sicán (Lambayeque)',
@@ -73,7 +78,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: '34,6 × 13,3 × 27,9 cm',
   },
   'File:Cup (Qero).jpg': {
-    inv: 'BMA-QERO-INCA',
+    ref: 'BMA-QERO-INCA',
     titulo: 'Vaso ceremonial inca (Qero)',
     title_original: 'Inca Culture Cup (Qero)',
     cultura: 'Inca',
@@ -84,7 +89,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: '20,3 × 17,5 cm',
   },
   'File:FemaleFigure-BMA.jpg': {
-    inv: 'BMA-JALISCO-FEM',
+    ref: 'BMA-JALISCO-FEM',
     titulo: 'Figura femenina cerámica de Jalisco',
     title_original: 'Ceramic female figure from Jalisco',
     cultura: 'Jalisco',
@@ -95,7 +100,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: '44,5 × 35,6 × 14 cm',
   },
   'File:Quetzalcoatl-BMA.jpg': {
-    inv: 'BMA-QUETZALCOATL',
+    ref: 'BMA-QUETZALCOATL',
     titulo: 'Escultura en piedra de Quetzalcóatl',
     title_original: 'Stone carving of Aztec deity Quetzalcoatl',
     cultura: 'Azteca (Mexica)',
@@ -106,7 +111,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: '19,7 × 12,7 × 20,3 cm',
   },
   'File:Metate-BMA.jpg': {
-    inv: 'BMA-METATE-NICOYA',
+    ref: 'BMA-METATE-NICOYA',
     titulo: 'Metate ceremonial de Nicoya',
     title_original: 'Ceremonial grinding stone (Metate), Nicoya',
     cultura: 'Nicoya',
@@ -117,7 +122,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: 'No publicadas en ficha Commons',
   },
   'File:BowlNazca-BMA.jpg': {
-    inv: 'BMA-BOWL-NAZCA',
+    ref: 'BMA-BOWL-NAZCA',
     titulo: 'Cuenco cerámico Nazca con serpiente bicéfala',
     title_original: 'Nazca ceramic bowl with two-headed serpentine creature',
     cultura: 'Nazca',
@@ -128,7 +133,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: 'No publicadas en ficha Commons',
   },
   'File:StandingFigureLord-BMA.jpg': {
-    inv: 'BMA-JAINA-LORD',
+    ref: 'BMA-JAINA-LORD',
     titulo: 'Señor maya en pie (estilo Jaina)',
     title_original: 'Standing figure of a Mayan lord, Jaina Island',
     cultura: 'Maya',
@@ -139,7 +144,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: '22,9 cm de altura',
   },
   'File:MaskTeotihuacan-BMA.jpg': {
-    inv: 'BMA-MASK-TEOTIHUACAN',
+    ref: 'BMA-MASK-TEOTIHUACAN',
     titulo: 'Máscara lítica teotihuacana',
     title_original: 'Teotihuacan stone mask',
     cultura: 'Teotihuacán',
@@ -150,7 +155,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: '15,2 × 17,8 × 7,6 cm',
   },
   'File:CylinderVessel-BMA.jpg': {
-    inv: 'BMA-MAYA-WAYOB',
+    ref: 'BMA-MAYA-WAYOB',
     titulo: 'Vaso cilíndrico maya con ser sobrenatural jaguar',
     title_original: 'Maya polychrome cylinder vase with jaguar supernatural being',
     cultura: 'Maya',
@@ -161,7 +166,7 @@ const BIRMINGHAM_CURATED_META = {
     dimensiones: 'No publicadas en ficha Commons',
   },
   'File:VesselPiartal-BMA.jpg': {
-    inv: 'BMA-PIARTAL-URN',
+    ref: 'BMA-PIARTAL-URN',
     titulo: 'Urna funeraria de la cultura Piartal',
     title_original: 'Piartal culture earthenware urn',
     cultura: 'Piartal',
@@ -422,11 +427,11 @@ async function fetchBirminghamFromCommons() {
     const thumbUrl = repairWikimediaUrl(ii.thumburl || ii.url || '');
     return mapRowToArtwork({
       id: page.pageid,
-      external_id: `birmingham-${(meta.inv || String(page.pageid)).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      external_id: `birmingham-${(meta.ref || String(page.pageid)).toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       coleccion_slug: 'pre-columbian-art-in-the-birmingham-museum-of-art',
       coleccion_nombre: 'Birmingham Museum of Art',
       ingestion_channel: 'commons_only',
-      numero_inventario: meta.inv || `BMA-${page.pageid}`,
+      numero_inventario: meta.inventario || null,
       titulo: meta.titulo || page.title.replace(/^File:/, '').replace(/\.jpg$/i, ''),
       title_original: meta.title_original || page.title.replace(/^File:/, ''),
       title_original_lang: 'en',
@@ -438,7 +443,7 @@ async function fetchBirminghamFromCommons() {
       dimensiones: meta.dimensiones || 'No publicadas en el registro abierto',
       creditos: 'Sean Pathasema / Birmingham Museum of Art',
       otras_denominaciones: (ext.ImageDescription?.value || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
-      url_objeto: ii.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
+      url_objeto: meta.url_museo || ii.descriptionurl || `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`,
       commons_title: page.title,
       commons_pageid: page.pageid,
       commons_url: ii.descriptionurl,
@@ -474,11 +479,11 @@ function buildFallbackBirmingham() {
     const repaired = repairWikimediaUrl(url);
     return mapRowToArtwork({
       id: pageid,
-      external_id: `birmingham-${meta.inv.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+      external_id: `birmingham-${meta.ref.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
       coleccion_slug: 'pre-columbian-art-in-the-birmingham-museum-of-art',
       coleccion_nombre: 'Birmingham Museum of Art',
       ingestion_channel: 'commons_only',
-      numero_inventario: meta.inv,
+      numero_inventario: meta.inventario || null,
       titulo: meta.titulo,
       title_original: meta.title_original,
       title_original_lang: 'en',
@@ -489,7 +494,7 @@ function buildFallbackBirmingham() {
       material_tecnica: meta.material,
       dimensiones: meta.dimensiones,
       creditos: 'Sean Pathasema / Birmingham Museum of Art',
-      url_objeto: `https://commons.wikimedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`,
+      url_objeto: meta.url_museo || `https://commons.wikimedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`,
       commons_title: title,
       commons_pageid: pageid,
       imagen_url: repaired,

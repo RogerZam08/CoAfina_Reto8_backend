@@ -17,7 +17,7 @@ async function importSnapshot() {
       wikidata_qid, lat, lon, is_precolumbian, external_id, date_start, date_end, featured, commons_url, image_fallback
     )
     SELECT c.id, a.source_url, a.title_original, a.title_es, a.place_of_origin, a.culture,
-      a.date_label, a.object_type, a.material, a.inventory_number, a.dimensions,
+      a.date_label, a.object_type, a.material, NULLIF(a.inventory_number, ''), a.dimensions,
       a.credits, a.description_es, a.image_full, a.image_thumb_400, a.license,
       a.wikidata_qid, (a.coordinates->>'lat')::float, (a.coordinates->>'lon')::float,
       a.is_precolumbian AND a.inventory_number <> '2025.336', a.id, a.date_start, a.date_end, a.featured, a.commons_url, a.image_fallback

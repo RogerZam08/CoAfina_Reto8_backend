@@ -11,7 +11,7 @@ const { buildCollectionsReadiness } = require('../lib/readiness');
 const { buildThemesPayload } = require('../lib/themes');
 const { askCuratorialGuide } = require('../lib/ai-guide');
 const { buildOpenApiSpec, renderSwaggerHtml } = require('../lib/openapi');
-const { localizeArtwork } = require('../lib/translator');
+const { localizeArtwork, toPublicArtwork } = require('../lib/translator');
 const {
   ALLOWED_IMAGE_HOSTS,
   IMAGE_CACHE,
@@ -244,7 +244,7 @@ exports.artworks = async (req, res) => {
           LIMIT $1 OFFSET $2`, [limit, (safePage - 1) * limit]);
         res.setHeader('X-Total-Count', String(total));
         res.setHeader('X-Data-Source', 'postgres');
-        return res.json({ items: rows.map(mapRowToArtwork).filter(Boolean).map(project),
+        return res.json({ items: rows.map(mapRowToArtwork).filter(Boolean).map(toPublicArtwork).map(project),
           total, page: safePage, limit, totalPages, source: 'postgres' });
       }
     } catch (err) {

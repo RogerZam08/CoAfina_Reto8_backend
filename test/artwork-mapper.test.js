@@ -45,12 +45,12 @@ test('resolveMuseum maps Rietberg, Cleveland, Birmingham, MCHAP, and unknown col
   assert.equal(unknown.name, 'MNA México');
 });
 
-test('mapRowToArtwork maps MCHAP Chilean museum works with deterministic IDs and CC BY-SA 4.0', () => {
+test('mapRowToArtwork maps MCHAP Chilean museum works with deterministic IDs and missing license', () => {
   const mchapItem = mapRowToArtwork({
     id: 739,
     coleccion_id: 4,
     coleccion_slug: 'museo-chileno-de-arte-precolombino',
-    numero_inventario: '93192695',
+    external_id: 'mchap-93192695',
     titulo: 'Chemamüll (escultura funeraria mapuche)',
     estilo_cultura: 'Mapuche',
     lugar_origen: 'Araucanía / Centro-Sur de Chile',
@@ -62,7 +62,7 @@ test('mapRowToArtwork maps MCHAP Chilean museum works with deterministic IDs and
   assert.equal(mchapItem.id, 'mchap-93192695');
   assert.equal(mchapItem.museum.id, 'mchap');
   assert.equal(mchapItem.ingestion_channel, 'commons_only');
-  assert.equal(mchapItem.license, 'CC BY-SA 4.0');
+  assert.equal(mchapItem.license, 'Licencia ausente');
   assert.equal(mchapItem.region, 'Andes');
   assert.equal(resolveRegion('Valle del Ulúa, Honduras', 'Maya-Ulúa'), 'Mesoamérica');
 });

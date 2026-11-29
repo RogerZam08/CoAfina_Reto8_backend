@@ -240,7 +240,7 @@ BEGIN
         dataset_format = 'MediaWiki JSON API (imageinfo + extmetadata)',
         dataset_size_approx = '15 piezas precolombinas verificadas (de 64 archivos en categoría Commons), ~35 KB metadatos',
         dataset_description = 'Piezas precolombinas americanas y andinas del Museo Chileno de Arte Precolombino (Santiago, Chile) publicadas en Wikimedia Commons bajo licencias CC BY-SA.',
-        license = 'CC BY-SA 4.0',
+        license = 'CC BY-SA 4.0 / CC BY-SA 3.0',
         updated_at = now()
     WHERE slug ILIKE '%chileno%' OR slug ILIKE '%mchap%';
   ELSE
@@ -259,7 +259,7 @@ BEGIN
       'MediaWiki JSON API (imageinfo + extmetadata)',
       '15 piezas precolombinas verificadas (de 64 archivos en categoría Commons), ~35 KB metadatos',
       'Piezas precolombinas americanas y andinas del Museo Chileno de Arte Precolombino (Santiago, Chile) publicadas en Wikimedia Commons bajo licencias CC BY-SA.',
-      'CC BY-SA 4.0'
+      'CC BY-SA 4.0 / CC BY-SA 3.0'
     );
   END IF;
 END

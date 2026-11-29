@@ -4,12 +4,10 @@ require('dotenv').config({ quiet: true });
 
 const db = require('../config/db');
 const { mapRowToArtwork } = require('../lib/artwork-mapper');
-const { getCoordinatesForRegion } = require('../lib/geography');
 const { repairWikimediaUrl, toWikimediaThumbUrl } = require('../lib/wikimedia-url');
 
 const COMMONS_API_URL = 'https://commons.wikimedia.org/w/api.php';
 const MCHAP_CATEGORY = 'Category:Museo_Chileno_de_Arte_Precolombino';
-const MCHAP_DEFAULT_COORDS = { lon: -70.6524, lat: -33.4389 };
 
 const COLLECTION_META = {
   slug: 'museo-chileno-de-arte-precolombino',
@@ -24,368 +22,195 @@ const COLLECTION_META = {
   dataset_size_approx: '15 piezas precolombinas verificadas (de 64 archivos en categoría Commons), ~35 KB metadatos',
   dataset_description:
     'Colección latinoamericana del Museo Chileno de Arte Precolombino (Santiago, Chile) documentada en Wikimedia Commons bajo licencias CC BY-SA.',
-  license: 'CC BY-SA 4.0',
+  license: 'CC BY-SA 4.0 / CC BY-SA 3.0',
 };
 
+// Metadatos de la ficha Commons de cada fotografía (29-nov-2026).
 const MCHAP_CURATED_META = {
-  'File:Santiago museo de arte precolombino chemamull mapuche.jpg': {
-    titulo: 'Chemamüll (escultura funeraria mapuche)',
-    title_original: 'Chemamüll, statues de bois de culture Mapuche',
-    title_original_lang: 'fr',
-    cultura: 'Mapuche',
-    lugar: 'Araucanía / Centro-Sur de Chile',
-    fecha: 'Siglos XVI – XIX (tradición prehispánica mapuche)',
-    date_start: 1500,
-    date_end: 1850,
-    tipo: 'Escultura funeraria en madera',
-    material: 'Madera tallada (roble pellín)',
-    dimensiones: 'Escala monumental (no publicadas en ficha Commons)',
-    featured: true,
-    lat: -33.4389,
-    lon: -70.6524,
+  "File:Cherimoya bottle Cupisnique pre-columbian santiago.JPG": {
+    "titulo": "Botella con chirimoyas",
+    "cultura": "Cupisnique"
   },
-  'File:Jarro pato.jpg': {
-    titulo: 'Jarro pato cerámico Diaguita',
-    title_original: 'Jarro pato, vasija de cerámica de la cultura diaguita',
-    title_original_lang: 'es',
-    cultura: 'Diaguita',
-    lugar: 'Norte Chico (Coquimbo / Atacama), Chile',
-    fecha: '1000 – 1536 d. C.',
-    date_start: 1000,
-    date_end: 1536,
-    tipo: 'Vasija zoomorfa',
-    material: 'Cerámica modelada con engobe rojo, blanco y negro',
-    dimensiones: 'No publicadas en ficha Commons',
-    featured: true,
-    lat: -29.9533,
-    lon: -71.3395,
+  "File:Xipe Totec from Chilean Museum of Pre-Columbian Art.JPG": {
+    "titulo": "Estatua cerámica de Xipe Tótec",
+    "cultura": "Tolteca",
+    "fecha": "900–1200 d. C."
   },
-  'File:Quipu Museo Arte Precolombino.jpg': {
-    titulo: 'Quipu inca de registro contable y narrativo',
-    title_original: 'Quipu Museo chileno de Arte Precolombino',
-    title_original_lang: 'es',
-    cultura: 'Inca',
-    lugar: 'Andes Centrales / Norte de Chile',
-    fecha: '1438 – 1533 d. C.',
-    date_start: 1438,
-    date_end: 1533,
-    tipo: 'Instrumento mnemotécnico textil',
-    material: 'Cuerdas anudadas de algodón y fibra de camélido',
-    dimensiones: 'No publicadas en ficha Commons',
-    featured: true,
+  "File:Capulí contortionist Santiago.jpg": {
+    "titulo": "Escultura cerámica de contorsionista",
+    "cultura": "Capulí",
+    "fecha": "800–1500 d. C."
   },
-  'File:Cerámica estilo El Vergel Museo Arte Precolombino 01.jpg': {
-    titulo: 'Urna cerámica estilo El Vergel',
-    title_original: 'Cerámica estilo El Vergel Museo Arte Precolombino',
-    title_original_lang: 'es',
-    cultura: 'El Vergel',
-    lugar: 'Araucanía y Biobío, Sur de Chile',
-    fecha: '1000 – 1550 d. C.',
-    date_start: 1000,
-    date_end: 1550,
-    tipo: 'Vasija cerámica',
-    material: 'Cerámica engobada con decoración geométrica bicolor',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Vaso trípode, con personajes, cerámica, cultura Maya-Ulúa (Honduras), Museo Chileno de Arte Precolombino, Santiago, Chile.jpg": {
+    "titulo": "Vaso trípode con personajes",
+    "cultura": "Maya-Ulúa",
+    "inventario": "0414",
+    "lugar": "Oeste de Honduras"
   },
-  'File:Cerámica estilo Gorbea Museo Arte Precolombino 01.jpg': {
-    titulo: 'Vasija cerámica estilo Gorbea (Pitrén tardío)',
-    title_original: 'Cerámica estilo Gorbea con incorporación de loza',
-    title_original_lang: 'es',
-    cultura: 'Gorbea',
-    lugar: 'Araucanía / Cautín, Sur de Chile',
-    fecha: '1200 – 1600 d. C.',
-    date_start: 1200,
-    date_end: 1600,
-    tipo: 'Vasija ceremonial',
-    material: 'Cerámica engobada con incrustaciones',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Joyas precolombinas Spondylus.jpg": {
+    "titulo": "Adornos de concha Spondylus"
   },
-  'File:Colección cerámica Inca Diaguita Museo Arte Precolombino 01.jpg': {
-    titulo: 'Conjunto de aríbalos y platos Diaguita-Inca',
-    title_original: 'Colección cerámica Inca Diaguita Museo chileno de Arte Precolombino',
-    title_original_lang: 'es',
-    cultura: 'Diaguita-Inca',
-    lugar: 'Norte Chico, Chile',
-    fecha: '1470 – 1536 d. C.',
-    date_start: 1470,
-    date_end: 1536,
-    tipo: 'Conjunto cerámico',
-    material: 'Cerámica polícroma con iconografía geométrica',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Miroir Anthracite Precolombien.jpg": {
+    "titulo": "Espejo de antracita",
+    "cultura": "Chavín"
   },
-  'File:Colección piedras clava Museo Arte Precolombino 01.jpg': {
-    titulo: 'Insignias líticas clava mapuche (toki / clava)',
-    title_original: 'Colección piedras clava mapuche en el Museo chileno de Arte Precolombino',
-    title_original_lang: 'es',
-    cultura: 'Mapuche',
-    lugar: 'Centro-Sur de Chile',
-    fecha: '1000 – 1600 d. C.',
-    date_start: 1000,
-    date_end: 1600,
-    tipo: 'Insignia ceremonial lítica',
-    material: 'Piedra pulida (basalto y esteatita)',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Coati Cultura Chorrera 01.jpg": {
+    "titulo": "Botella escultórica de coatí",
+    "cultura": "Chorrera"
   },
-  'File:Litos geométricos Museo Arte Precolombino 01.jpg': {
-    titulo: 'Litos geométricos arcaicos de la cultura Huentelauquén',
-    title_original: 'Litos geométricos Museo chileno de Arte Precolombino',
-    title_original_lang: 'es',
-    cultura: 'Huentelauquén',
-    lugar: 'Costa de Coquimbo / Choapa, Chile',
-    fecha: '8000 – 4000 a. C.',
-    date_start: -8000,
-    date_end: -4000,
-    tipo: 'Objeto lítico geométrico',
-    material: 'Piedra tallada y pulida',
-    dimensiones: 'No publicadas en ficha Commons',
-    featured: true,
+  "File:Jarro pato.jpg": {
+    "titulo": "Jarro pato",
+    "cultura": "Diaguita"
   },
-  'File:Cherimoya bottle Cupisnique pre-columbian santiago.JPG': {
-    titulo: 'Botella asa estribo con chirimoyas (Cupisnique)',
-    title_original: 'Cherimoya bottle from the Cupisnique culture',
-    title_original_lang: 'en',
-    cultura: 'Cupisnique',
-    lugar: 'Costa Norte, Perú',
-    fecha: '1200 – 200 a. C.',
-    date_start: -1200,
-    date_end: -200,
-    tipo: 'Botella asa estribo',
-    material: 'Cerámica escultórica monocroma bruñida',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Santiago museo de arte precolombino chemamull mapuche.jpg": {
+    "titulo": "Chemamüll de madera",
+    "cultura": "Mapuche"
   },
-  'File:Coati Cultura Chorrera 01.jpg': {
-    titulo: 'Botella escultórica zoomorfa de coatí (Chorrera)',
-    title_original: 'Bouteille (culture Chorrera) représentant un coati',
-    title_original_lang: 'fr',
-    cultura: 'Chorrera',
-    lugar: 'Costa del Ecuador',
-    fecha: '1300 – 300 a. C.',
-    date_start: -1300,
-    date_end: -300,
-    tipo: 'Botella escultórica',
-    material: 'Cerámica modelada, pintada y bruñida',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Cerámica estilo El Vergel Museo Arte Precolombino 01.jpg": {
+    "titulo": "Cerámica estilo El Vergel",
+    "cultura": "El Vergel"
   },
-  'File:Capulí contortionist Santiago.jpg': {
-    titulo: 'Escultura cerámica de contorsionista (Capulí)',
-    title_original: 'Capulí ceramic sculpture of a contortionist',
-    title_original_lang: 'en',
-    cultura: 'Capulí',
-    lugar: 'Carchi / Nariño, Andes Septentrionales',
-    fecha: '800 – 1500 d. C.',
-    date_start: 800,
-    date_end: 1500,
-    tipo: 'Figura cerámica antropomorfa',
-    material: 'Cerámica pintada con técnica negativa',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Cerámica estilo Gorbea Museo Arte Precolombino 01.jpg": {
+    "titulo": "Cerámica estilo Gorbea",
+    "cultura": "Gorbea"
   },
-  'File:Joyas precolombinas Spondylus.jpg': {
-    titulo: 'Adornos ceremoniales de concha Spondylus (mullu)',
-    title_original: 'Ornements précolombiens (collier, boucles d\'oreilles) faits de spondyles',
-    title_original_lang: 'fr',
-    cultura: 'Culturas Andinas / Costa Pacífico',
-    lugar: 'Costa del Pacífico Sur / Andes',
-    fecha: '500 a. C. – 1500 d. C.',
-    date_start: -500,
-    date_end: 1500,
-    tipo: 'Collar y orejeras ceremoniales',
-    material: 'Concha marina Spondylus princeps trabajada',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Litos geométricos Museo Arte Precolombino 01.jpg": {
+    "titulo": "Litos geométricos"
   },
-  'File:Vaso trípode, con personajes, cerámica, cultura Maya-Ulúa (Honduras), Museo Chileno de Arte Precolombino, Santiago, Chile.jpg': {
-    titulo: 'Vaso trípode polícromo con personajes (Maya-Ulúa)',
-    title_original: 'Vaso trípode, con personajes, cerámica, cultura Maya-Ulúa (Honduras)',
-    title_original_lang: 'es',
-    cultura: 'Maya-Ulúa',
-    lugar: 'Valle del Ulúa, Honduras',
-    fecha: '600 – 900 d. C.',
-    date_start: 600,
-    date_end: 900,
-    tipo: 'Vaso trípode cerámico',
-    material: 'Cerámica polícroma con engobe naranja y rojo',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Colección piedras clava Museo Arte Precolombino 01.jpg": {
+    "titulo": "Colección de piedras clava",
+    "cultura": "Mapuche"
   },
-  'File:Xipe Totec from Chilean Museum of Pre-Columbian Art.JPG': {
-    titulo: 'Escultura cerámica de Xipe Tótec (Altiplano Central)',
-    title_original: 'Toltec ceramic statue of Xipe Totec',
-    title_original_lang: 'en',
-    cultura: 'Tolteca / Mexica',
-    lugar: 'Altiplano Central, México',
-    fecha: '900 – 1200 d. C.',
-    date_start: 900,
-    date_end: 1200,
-    tipo: 'Escultura cerámica ceremonial',
-    material: 'Barro cocido modelado e inciso',
-    dimensiones: 'No publicadas en ficha Commons',
+  "File:Colección cerámica Inca Diaguita Museo Arte Precolombino 01.jpg": {
+    "titulo": "Colección de cerámica Inca-Diaguita",
+    "cultura": "Inca-Diaguita"
   },
-  'File:Miroir Anthracite Precolombien.jpg': {
-    titulo: 'Espejo ceremonial de antracita pulida (Chavín)',
-    title_original: 'Miroir précolombien en Anthracite. Culture Chavin',
-    title_original_lang: 'fr',
-    cultura: 'Chavín',
-    lugar: 'Andes Centrales, Perú',
-    fecha: '1000 – 400 a. C.',
-    date_start: -1000,
-    date_end: -400,
-    tipo: 'Espejo ritual lítico',
-    material: 'Antracita tallada y pulida a espejo',
-    dimensiones: 'No publicadas en ficha Commons',
-  },
+  "File:Quipu Museo Arte Precolombino.jpg": {
+    "titulo": "Quipu"
+  }
 };
-
 const MCHAP_CURATED_TITLES = Object.keys(MCHAP_CURATED_META);
-
 const FALLBACK_MCHAP_PAGES = [
   {
-    pageid: 93192695,
-    title: 'File:Santiago museo de arte precolombino chemamull mapuche.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/7/71/Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg',
-    width: 1978,
-    height: 2816,
-    license: 'CC BY-SA 4.0',
-    artist: 'Velvet',
-    description: 'Chemamüll, statues de bois de culture Mapuche',
+    "pageid": 8965153,
+    "title": "File:Cherimoya bottle Cupisnique pre-columbian santiago.JPG",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/78/Cherimoya_bottle_Cupisnique_pre-columbian_santiago.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 3.0",
+    "artist": "Bkwillwm",
+    "description": "Cherimoya bottle from the Cupisnique culture. Pre-Columbian Art Museum in Santiago, Chile."
   },
   {
-    pageid: 79242034,
-    title: 'File:Jarro pato.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/c/c7/Jarro_pato.jpg',
-    width: 3246,
-    height: 2434,
-    license: 'CC BY-SA 4.0',
-    artist: 'Warko',
-    description: 'Jarro pato, vasija de cerámica de la cultura diaguita, Museo Chileno de Arte Precolombino, Santiago de Chile.',
+    "pageid": 8965212,
+    "title": "File:Xipe Totec from Chilean Museum of Pre-Columbian Art.JPG",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/d/de/Xipe_Totec_from_Chilean_Museum_of_Pre-Columbian_Art.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 3.0",
+    "artist": "Bkwillwm",
+    "description": "Toltec ceramic statue of Xipe Totec, the flayed-skin god.  In the Chilean Museum of Pre-Columbian Art. c. 900 to 1200 CE"
   },
   {
-    pageid: 157389315,
-    title: 'File:Quipu Museo Arte Precolombino.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/f/f9/Quipu_Museo_Arte_Precolombino.jpg',
-    width: 4032,
-    height: 3024,
-    license: 'CC BY-SA 4.0',
-    artist: 'Yastay',
-    description: 'Quipu Museo chileno de Arte Precolombino',
+    "pageid": 8965420,
+    "title": "File:Capulí contortionist Santiago.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b7/Capul%C3%AD_contortionist_Santiago.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 3.0",
+    "artist": "Bkwillwm",
+    "description": "A Capulí ceramic sculpture of a contortionist in the Chilean Pre-Columbian Art Museum in Santiago. 800 to 1500 AD. #2111."
   },
   {
-    pageid: 157388865,
-    title: 'File:Cerámica estilo El Vergel Museo Arte Precolombino 01.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/b/bf/Cer%C3%A1mica_estilo_El_Vergel_Museo_Arte_Precolombino_01.jpg',
-    width: 3024,
-    height: 4032,
-    license: 'CC BY-SA 4.0',
-    artist: 'Yastay',
-    description: 'Cerámica estilo El Vergel Museo Arte Precolombino',
+    "pageid": 49625497,
+    "title": "File:Vaso trípode, con personajes, cerámica, cultura Maya-Ulúa (Honduras), Museo Chileno de Arte Precolombino, Santiago, Chile.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/75/Vaso_tr%C3%ADpode%2C_con_personajes%2C_cer%C3%A1mica%2C_cultura_Maya-Ul%C3%BAa_%28Honduras%29%2C_Museo_Chileno_de_Arte_Precolombino%2C_Santiago%2C_Chile.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "CARLOS TEIXIDOR CADENAS",
+    "description": "En territorios cercanos a la frontera maya, al oeste de Honduras, entre los años 600 y 900 d. C., se desarrolló una alfarería con influencia maya. Este vaso trípode está inventariado con el número 0414 en el Museo Chileno de Arte Precolombino, en la ciudad de Santiago de Chile."
   },
   {
-    pageid: 157388950,
-    title: 'File:Cerámica estilo Gorbea Museo Arte Precolombino 01.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/5/5b/Cer%C3%A1mica_estilo_Gorbea_Museo_Arte_Precolombino_01.jpg',
-    width: 3024,
-    height: 4032,
-    license: 'CC BY-SA 4.0',
-    artist: 'Yastay',
-    description: 'Cerámica estilo Gorbea con incorporación de loza. Museo chileno de Arte Precolombino',
+    "pageid": 64396145,
+    "title": "File:Joyas precolombinas Spondylus.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/9/92/Joyas_precolombinas_Spondylus.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Awkiku",
+    "description": "Ornements précolombiens (collier, boucles d'oreilles) faits de spondyles, avec deux coquillages de ce genre (Spondylus). Eposition permanente du Musée chilien d'art précolombien (Santiago du Chili)"
   },
   {
-    pageid: 157389256,
-    title: 'File:Colección cerámica Inca Diaguita Museo Arte Precolombino 01.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/8/8f/Colecci%C3%B3n_cer%C3%A1mica_Inca_Diaguita_Museo_Arte_Precolombino_01.jpg',
-    width: 4032,
-    height: 3024,
-    license: 'CC BY-SA 4.0',
-    artist: 'Yastay',
-    description: 'Colección cerámica Inca Diaguita Museo chileno de Arte Precolombino',
+    "pageid": 64396246,
+    "title": "File:Miroir Anthracite Precolombien.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/2/2b/Miroir_Anthracite_Precolombien.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Awkiku",
+    "description": "Miroir précolombien en Anthracite. Culture Chavin (1000AJC-400AJC). Exposition permanente du Musée d'art précolombien de Santiago du Chili."
   },
   {
-    pageid: 157389135,
-    title: 'File:Colección piedras clava Museo Arte Precolombino 01.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/b/b8/Colecci%C3%B3n_piedras_clava_Museo_Arte_Precolombino_01.jpg',
-    width: 3024,
-    height: 4032,
-    license: 'CC BY-SA 4.0',
-    artist: 'Yastay',
-    description: 'Colección piedras clava mapuche en el Museo chileno de Arte Precolombino',
+    "pageid": 64396377,
+    "title": "File:Coati Cultura Chorrera 01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/3d/Coati_Cultura_Chorrera_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Awkiku",
+    "description": "Bouteille (culture Chorrera) représentant un coati. Céramique modelée, peinte et polie. Exposée au Musée chilien d'art précolombien."
   },
   {
-    pageid: 157389008,
-    title: 'File:Litos geométricos Museo Arte Precolombino 01.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/3/3b/Litos_geom%C3%A9tricos_Museo_Arte_Precolombino_01.jpg',
-    width: 3024,
-    height: 4032,
-    license: 'CC BY-SA 4.0',
-    artist: 'Yastay',
-    description: 'Litos geométricos Museo chileno de Arte Precolombino',
+    "pageid": 79242034,
+    "title": "File:Jarro pato.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/c/c7/Jarro_pato.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Warko",
+    "description": "Jarro pato, vasija de cerámica de la cultura diaguita, en el Museo Chileno de Arte Precolombino, Santiago de Chile (Ficha)."
   },
   {
-    pageid: 8965153,
-    title: 'File:Cherimoya bottle Cupisnique pre-columbian santiago.JPG',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/7/78/Cherimoya_bottle_Cupisnique_pre-columbian_santiago.JPG',
-    width: 2448,
-    height: 3264,
-    license: 'CC BY-SA 3.0',
-    artist: 'Bkwillwm',
-    description: 'Cherimoya bottle from the Cupisnique culture. Pre-Columbian Art Museum in Santiago, Chile.',
+    "pageid": 93192695,
+    "title": "File:Santiago museo de arte precolombino chemamull mapuche.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/7/71/Santiago_museo_de_arte_precolombino_chemamull_mapuche.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Velvet",
+    "description": "Chemamüll, statues de bois de culture Mapuche"
   },
   {
-    pageid: 64396377,
-    title: 'File:Coati Cultura Chorrera 01.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/3/3d/Coati_Cultura_Chorrera_01.jpg',
-    width: 1456,
-    height: 2592,
-    license: 'CC BY-SA 4.0',
-    artist: 'Awkiku',
-    description: 'Bouteille (culture Chorrera) représentant un coati. Céramique modelée, peinte et polie.',
+    "pageid": 157388865,
+    "title": "File:Cerámica estilo El Vergel Museo Arte Precolombino 01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/bf/Cer%C3%A1mica_estilo_El_Vergel_Museo_Arte_Precolombino_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Yastay",
+    "description": "Cerámica estilo El Vergel Museo Arte Precolombino"
   },
   {
-    pageid: 8965420,
-    title: 'File:Capulí contortionist Santiago.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/b/b7/Capul%C3%AD_contortionist_Santiago.jpg',
-    width: 3264,
-    height: 2448,
-    license: 'CC BY-SA 3.0',
-    artist: 'Bkwillwm',
-    description: 'A Capulí ceramic sculpture of a contortionist in the Chilean Pre-Columbian Art Museum in Santiago. 800 to 1500 AD.',
+    "pageid": 157388950,
+    "title": "File:Cerámica estilo Gorbea Museo Arte Precolombino 01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/5/5b/Cer%C3%A1mica_estilo_Gorbea_Museo_Arte_Precolombino_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Yastay",
+    "description": "Cerámica estilo Gorbea con incorporación de loza. Museo chileno de Arte Precolombino"
   },
   {
-    pageid: 64396145,
-    title: 'File:Joyas precolombinas Spondylus.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/9/92/Joyas_precolombinas_Spondylus.jpg',
-    width: 2592,
-    height: 1456,
-    license: 'CC BY-SA 4.0',
-    artist: 'Awkiku',
-    description: 'Ornements précolombiens faits de spondyles (Spondylus).',
+    "pageid": 157389008,
+    "title": "File:Litos geométricos Museo Arte Precolombino 01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/3/3b/Litos_geom%C3%A9tricos_Museo_Arte_Precolombino_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Yastay",
+    "description": "Litos geométricos Museo chileno de Arte Precolombino"
   },
   {
-    pageid: 49625497,
-    title: 'File:Vaso trípode, con personajes, cerámica, cultura Maya-Ulúa (Honduras), Museo Chileno de Arte Precolombino, Santiago, Chile.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/7/75/Vaso_tr%C3%ADpode%2C_con_personajes%2C_cer%C3%A1mica%2C_cultura_Maya-Ul%C3%BAa_%28Honduras%29%2C_Museo_Chileno_de_Arte_Precolombino%2C_Santiago%2C_Chile.jpg',
-    width: 4896,
-    height: 3672,
-    license: 'CC BY-SA 4.0',
-    artist: 'CARLOS TEIXIDOR CADENAS',
-    description: 'Vaso trípode, cerámica, cultura Maya-Ulúa (Honduras), 600–900 d. C., Museo Chileno de Arte Precolombino.',
+    "pageid": 157389135,
+    "title": "File:Colección piedras clava Museo Arte Precolombino 01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/b/b8/Colecci%C3%B3n_piedras_clava_Museo_Arte_Precolombino_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Yastay",
+    "description": "Colección piedras clava mapuche en el Museo chileno de Arte Precolombino"
   },
   {
-    pageid: 8965212,
-    title: 'File:Xipe Totec from Chilean Museum of Pre-Columbian Art.JPG',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/d/de/Xipe_Totec_from_Chilean_Museum_of_Pre-Columbian_Art.JPG',
-    width: 2448,
-    height: 3264,
-    license: 'CC BY-SA 3.0',
-    artist: 'Bkwillwm',
-    description: 'Toltec ceramic statue of Xipe Totec, the flayed-skin god. In the Chilean Museum of Pre-Columbian Art. c. 900 to 1200 CE.',
+    "pageid": 157389256,
+    "title": "File:Colección cerámica Inca Diaguita Museo Arte Precolombino 01.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/8/8f/Colecci%C3%B3n_cer%C3%A1mica_Inca_Diaguita_Museo_Arte_Precolombino_01.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Yastay",
+    "description": "Colección cerámica Inca Diaguita Museo chileno de Arte Precolombino"
   },
   {
-    pageid: 64396246,
-    title: 'File:Miroir Anthracite Precolombien.jpg',
-    url: 'https://upload.wikimedia.org/wikipedia/commons/2/2b/Miroir_Anthracite_Precolombien.jpg',
-    width: 1456,
-    height: 2592,
-    license: 'CC BY-SA 4.0',
-    artist: 'Awkiku',
-    description: 'Miroir précolombien en Anthracite. Culture Chavin (1000 AJC - 400 AJC).',
-  },
+    "pageid": 157389315,
+    "title": "File:Quipu Museo Arte Precolombino.jpg",
+    "url": "https://upload.wikimedia.org/wikipedia/commons/f/f9/Quipu_Museo_Arte_Precolombino.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=original",
+    "license": "CC BY-SA 4.0",
+    "artist": "Yastay",
+    "description": "Quipu Museo chileno de Arte Precolombino"
+  }
 ];
 
 function stripHtml(text) {
@@ -419,29 +244,26 @@ function mapMchapPage(page) {
   if (!fullUrl) return null;
   const thumbUrl = repairWikimediaUrl(ii.thumburl || '') || toWikimediaThumbUrl(fullUrl, 500) || fullUrl;
 
-  const coords = getCoordinatesForRegion(meta.lugar, meta.cultura);
-  const lat = typeof meta.lat === 'number' ? meta.lat : coords ? coords[1] : MCHAP_DEFAULT_COORDS.lat;
-  const lon = typeof meta.lon === 'number' ? meta.lon : coords ? coords[0] : MCHAP_DEFAULT_COORDS.lon;
-
-  const pageId = Number(page.pageid || 0);
-  const inventoryNumber = String(pageId);
+  const pageId = Number(page.pageid);
+  if (!Number.isSafeInteger(pageId) || pageId < 1) return null;
   const artist = stripHtml(ext.Artist?.value || page.artist || '');
-  const license = stripHtml(ext.LicenseShortName?.value || page.license || 'CC BY-SA 4.0') || 'CC BY-SA 4.0';
+  const license = stripHtml(ext.LicenseShortName?.value || page.license || '');
+  if (!license) return null;
   const commonsUrl =
     ii.descriptionurl ||
     `https://commons.wikimedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_')).replace(/%3A/gi, ':')}`;
 
   return {
-    external_id: `mchap-${inventoryNumber}`,
-    numero_inventario: inventoryNumber,
+    external_id: `mchap-${pageId}`,
+    numero_inventario: meta.inventario || null,
     titulo: meta.titulo || page.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, ''),
     titulo_es: meta.titulo || page.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, ''),
-    title_original: meta.title_original || page.title.replace(/^File:/, ''),
+    title_original: meta.titulo,
     title_original_lang: meta.title_original_lang || 'es',
     autor: artist ? artist.slice(0, 250) : null,
-    lugar_origen: meta.lugar || 'Santiago, Chile',
-    estilo_cultura: meta.cultura || 'Precolombina',
-    fecha: meta.fecha || stripHtml(ext.DateTimeOriginal?.value) || null,
+    lugar_origen: meta.lugar || null,
+    estilo_cultura: meta.cultura || null,
+    fecha: meta.fecha || null,
     date_start: typeof meta.date_start === 'number' ? meta.date_start : null,
     date_end: typeof meta.date_end === 'number' ? meta.date_end : null,
     tipo_objeto: meta.tipo || 'Objeto arqueológico',
@@ -460,8 +282,8 @@ function mapMchapPage(page) {
     image_width: ii.width || page.width || null,
     image_height: ii.height || page.height || null,
     mime: ii.mime || 'image/jpeg',
-    lat,
-    lon,
+    lat: null,
+    lon: null,
     license,
     wikidata_qid: null,
     is_precolumbian: true,
@@ -614,9 +436,9 @@ async function saveMchapArtwork(pool, coleccionId, item) {
            fecha, tipo_objeto, material_tecnica, numero_inventario, dimensiones, creditos,
            otras_denominaciones, imagen_url, thumb_url, commons_title, commons_pageid,
            image_width, image_height, mime, lat, lon, license, is_precolumbian,
-           estilo_cultura_source, lugar_origen_source
+           estilo_cultura_source, lugar_origen_source, external_id, commons_url
          ) VALUES (
-           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,'commons_curated','commons_curated'
+           $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,'commons_curated','commons_curated',$26,$27
          )`,
         [
           coleccionId, item.url_objeto, item.titulo, item.titulo_es || item.titulo, item.autor,
@@ -624,7 +446,7 @@ async function saveMchapArtwork(pool, coleccionId, item) {
           item.numero_inventario, item.dimensiones, item.creditos, item.otras_denominaciones,
           item.imagen_url, item.thumb_url, item.commons_title, item.commons_pageid,
           item.image_width, item.image_height, item.mime, item.lat, item.lon,
-          item.license, item.is_precolumbian,
+          item.license, item.is_precolumbian, item.external_id, item.commons_url,
         ]
       );
       await client.query('COMMIT');
@@ -638,7 +460,7 @@ async function saveMchapArtwork(pool, coleccionId, item) {
          material_tecnica = $11, numero_inventario = $12, dimensiones = $13, creditos = $14,
          otras_denominaciones = $15, imagen_url = $16, thumb_url = $17, commons_title = $18,
          commons_pageid = $19, image_width = $20, image_height = $21, mime = $22,
-         lat = $23, lon = $24, license = $25, is_precolumbian = $26
+         lat = $23, lon = $24, license = $25, is_precolumbian = $26, external_id = $27, commons_url = $28
        WHERE id = $1`,
       [
         rows[0].id, coleccionId, item.url_objeto, item.titulo, item.titulo_es || item.titulo,
@@ -646,7 +468,7 @@ async function saveMchapArtwork(pool, coleccionId, item) {
         item.material_tecnica, item.numero_inventario, item.dimensiones, item.creditos,
         item.otras_denominaciones, item.imagen_url, item.thumb_url, item.commons_title,
         item.commons_pageid, item.image_width, item.image_height, item.mime,
-        item.lat, item.lon, item.license, item.is_precolumbian,
+        item.lat, item.lon, item.license, item.is_precolumbian, item.external_id, item.commons_url,
       ]
     );
     await client.query('COMMIT');
@@ -714,7 +536,6 @@ module.exports = {
   MCHAP_CATEGORY,
   MCHAP_CURATED_META,
   MCHAP_CURATED_TITLES,
-  MCHAP_DEFAULT_COORDS,
   buildFallbackMchap,
   ensureMchapCollection,
   fetchMchapArtworks,

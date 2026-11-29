@@ -5,7 +5,7 @@ const { loadSnapshot } = require('../lib/snapshot-store');
 async function importSnapshot() {
   const { artworks, collections } = loadSnapshot();
   const rows = artworks.map(a => {
-    const collection = collections.find(c => c.slug.includes(a.museum.id));
+    const collection = collections.find(c => (a.museum.id === 'mchap' ? c.slug === 'museo-chileno-de-arte-precolombino' : c.slug.includes(a.museum.id)));
     if (!collection) throw new Error('Colección desconocida: ' + a.museum.id);
     return { ...a, slug: collection.slug };
   });
@@ -27,6 +27,7 @@ async function importSnapshot() {
       image_full text, image_thumb_400 text, license text, wikidata_qid text, coordinates jsonb,
       is_precolumbian boolean, id text, date_start integer, date_end integer, featured boolean, commons_url text, image_fallback text)
     JOIN colecciones c USING (slug)
+    WHERE NOT EXISTS (SELECT 1 FROM objetos existing WHERE existing.external_id = a.id)
     ON CONFLICT (coleccion_id, numero_inventario) WHERE coleccion_id IS NOT NULL AND numero_inventario IS NOT NULL
     DO UPDATE SET commons_url = COALESCE(objetos.commons_url, excluded.commons_url),
       image_fallback = COALESCE(objetos.image_fallback, excluded.image_fallback)

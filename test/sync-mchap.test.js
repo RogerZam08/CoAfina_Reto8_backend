@@ -32,7 +32,7 @@ test('isPreColumbianMchapFile excludes non-artifact or replica Commons files and
   );
 });
 
-test('mapMchapPage maps Commons imageinfo with cleaned URLs, Santiago fallback coords, and CC BY-SA license', () => {
+test('mapMchapPage maps Commons imageinfo with cleaned URLs, absent location, and CC BY-SA license', () => {
   const mapped = mapMchapPage({
     pageid: 93192695,
     title: 'File:Santiago museo de arte precolombino chemamull mapuche.jpg',
@@ -55,10 +55,10 @@ test('mapMchapPage maps Commons imageinfo with cleaned URLs, Santiago fallback c
   });
 
   assert.equal(mapped.external_id, 'mchap-93192695');
-  assert.equal(mapped.numero_inventario, '93192695');
+  assert.equal(mapped.numero_inventario, null);
   assert.equal(mapped.estilo_cultura, 'Mapuche');
-  assert.equal(mapped.lat, -33.4389);
-  assert.equal(mapped.lon, -70.6524);
+  assert.equal(mapped.lat, null);
+  assert.equal(mapped.lon, null);
   assert.equal(mapped.ingestion_channel, 'commons_only');
   assert.equal(mapped.imagen_url.includes('utm_source'), false);
   assert.equal(mapped.thumb_url.includes('utm_source'), false);

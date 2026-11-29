@@ -1,0 +1,193 @@
+'use strict';
+
+process.env.NODE_ENV = 'test';
+delete process.env.DB_HOST;
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+
+const { createApp } = require('../lib/create-app');
+const { resetSnapshotStore } = require('../lib/snapshot-store');
+const { _internals } = require('../views/api-view');
+
+async function withServer(fn) {
+  resetSnapshotStore();
+  const app = createApp();
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const { port } = server.address();
+  const baseUrl = `http://127.0.0.1:${port}`;
+  try {
+    await fn(baseUrl);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+test('HTTP integration: health, artworks filtering/pagination, Kuba exclusion, readiness, export', async () => {
+  await withServer(async (base) => {
+    const healthResp = await fetch(`${base}/api/health`);
+    assert.equal(healthResp.status, 200);
+    const health = await healthResp.json();
+    assert.equal(health.status, 'ok');
+    assert.equal(health.mode, 'snapshot');
+    assert.equal(health.collections.length, 3);
+    assert.deepEqual(health.collections.map((c) => c.slug).sort(), ['birmingham', 'cleveland', 'rietberg']);
+
+    const listResp = await fetch(`${base}/api/artworks`);
+    assert.equal(listResp.status, 200);
+    assert.equal(listResp.headers.get('x-data-source'), 'snapshot');
+    const artworks = await listResp.json();
+    assert.ok(Array.isArray(artworks) && artworks.length >= 700);
+    assert.equal(artworks.some((a) => a.inventory_number === '2025.336'), false);
+    assert.equal(artworks.some((a) => a.museum.id === 'birmingham'), true);
+    assert.equal(artworks.some((a) => a.museum.id === 'cleveland'), true);
+    assert.equal(artworks.some((a) => a.museum.id === 'rietberg'), true);
+
+    const sample = artworks[0];
+    assert.ok('coordinates' in sample);
+    assert.ok('ingestion_channel' in sample);
+    assert.ok('completeness_score' in sample);
+
+    const pagResp = await fetch(`${base}/api/artworks?paginated=true&page=1&limit=10&museum=birmingham`);
+    assert.equal(pagResp.status, 200);
+    const pag = await pagResp.json();
+    assert.equal(pag.page, 1);
+    assert.equal(pag.limit, 10);
+    assert.equal(pag.items.length, 10);
+    assert.ok(pag.total >= 12);
+
+    const readyResp = await fetch(`${base}/api/collections/readiness`);
+    assert.equal(readyResp.status, 200);
+    const ready = await readyResp.json();
+    assert.equal(ready.collections.length, 3);
+
+    const csvResp = await fetch(`${base}/api/export/csv?museum=birmingham`);
+    assert.equal(csvResp.status, 200);
+    assert.match(csvResp.headers.get('content-type'), /text\/csv/);
+
+    const geoResp = await fetch(`${base}/api/export/geojson?museum=cleveland`);
+    assert.equal(geoResp.status, 200);
+    const geo = await geoResp.json();
+    assert.equal(geo.type, 'FeatureCollection');
+    assert.ok(geo.features.length > 0);
+  });
+});
+
+test('HTTP integration: upstream colecciones, filters, year_min/year_max, sin_fecha, lang=en', async () => {
+  await withServer(async (base) => {
+    const colResp = await fetch(`${base}/api/colecciones?lang=en`);
+    assert.equal(colResp.status, 200);
+    const colData = await colResp.json();
+    assert.equal(colData.total, 3);
+    assert.ok(colData.colecciones.every((c) => c.short_name && typeof c.total_objetos === 'number'));
+
+    const fltResp = await fetch(`${base}/api/filters?lang=en`);
+    assert.equal(fltResp.status, 200);
+    const flt = await fltResp.json();
+    assert.ok(Array.isArray(flt.regiones) && flt.regiones.includes('Mesoamerica'));
+    assert.ok(typeof flt.year_min === 'number' && typeof flt.year_max === 'number');
+    assert.ok(typeof flt.total_sin_fecha === 'number' && flt.total_sin_fecha > 0);
+
+    const sinFechaResp = await fetch(`${base}/api/artworks?sin_fecha=true`);
+    assert.equal(sinFechaResp.status, 200);
+    const sinFecha = await sinFechaResp.json();
+    assert.ok(sinFecha.length > 0);
+    assert.equal(sinFecha.every((a) => a.date_start === null && a.date_end === null), true);
+
+    const rangeResp = await fetch(`${base}/api/artworks?year_min=-1000&year_max=500&lang=en`);
+    assert.equal(rangeResp.status, 200);
+    const ranged = await rangeResp.json();
+    assert.ok(ranged.length > 0);
+    assert.equal(ranged.every((a) => a.date_start !== null && a.date_end >= -1000 && a.date_start <= 500), true);
+    assert.equal(ranged.some((a) => a.region === 'Mesoamerica' || a.region === 'Andes'), true);
+
+    const byColResp = await fetch(`${base}/api/objects?coleccion_id=2`);
+    assert.equal(byColResp.status, 200);
+    const byCol = await byColResp.json();
+    assert.equal(byCol.total, 12);
+  });
+});
+
+test('HTTP integration: contributions, ai guide, SSRF rejection, 404 JSON, OpenAPI', async () => {
+  await withServer(async (base) => {
+    const getContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`);
+    assert.equal(getContrib.status, 200);
+    const contribData = await getContrib.json();
+    assert.ok(contribData.total >= 1);
+
+    const badContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autor_nombre: '', tipo: 'otro', contenido: '' }),
+    });
+    assert.equal(badContrib.status, 400);
+
+    const okContrib = await fetch(`${base}/api/artworks/cleveland-1962-32/contributions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        autor_nombre: 'Investigación Comunitaria',
+        comunidad_o_rol: 'Archivo Epigráfico',
+        tipo: 'contexto_cultural',
+        contenido: 'Registro verificado durante prueba de integración.',
+      }),
+    });
+    assert.equal(okContrib.status, 201);
+
+    const aiResp = await fetch(`${base}/api/ai/guide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: '¿Qué obras de oro Nasca tiene Cleveland?' }),
+    });
+    assert.equal(aiResp.status, 200);
+    const ai = await aiResp.json();
+    assert.equal(ai.mode, 'verified-local');
+    assert.equal(ai.intent, 'catalog_search');
+    assert.ok(ai.citations.length >= 1);
+
+    assert.equal(_internals.ALLOWED_IMAGE_HOSTS.has('thumb.wikimedia.org'), true);
+
+    const ssrf1 = await fetch(`${base}/api/proxy?url=${encodeURIComponent(`${base}/api/health`)}`);
+    assert.equal(ssrf1.status, 403);
+    const ssrf2 = await fetch(`${base}/api/proxy?url=${encodeURIComponent('https://169.254.169.254/latest/meta-data/')}`);
+    assert.equal(ssrf2.status, 403);
+
+    const adminDenied = await fetch(`${base}/api/check-urls`);
+    assert.equal(adminDenied.status, 403);
+
+    const notFound = await fetch(`${base}/api/no-existe`);
+    assert.equal(notFound.status, 404);
+    const notFoundJson = await notFound.json();
+    assert.equal(notFoundJson.error, 'Not Found');
+
+    const badJson = await fetch(`${base}/api/ai/guide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid-json',
+    });
+    assert.equal(badJson.status, 400);
+
+    const oapi = await fetch(`${base}/api/openapi.json`);
+    assert.equal(oapi.status, 200);
+    const spec = await oapi.json();
+    assert.equal(spec.openapi, '3.1.0');
+    assert.ok(spec.paths['/api/colecciones']);
+    assert.ok(spec.paths['/api/filters']);
+
+    const docs = await fetch(`${base}/api/docs`);
+    assert.equal(docs.status, 200);
+    assert.match(docs.headers.get('content-type'), /text\/html/);
+
+    const legacyBc = await fetch(`${base}/api/objects/anio/-2300`);
+    assert.equal(legacyBc.status, 200);
+    const legacyBcJson = await legacyBc.json();
+    assert.ok(legacyBcJson.total >= 2);
+
+    const legacySearch = await fetch(`${base}/api/objects/buscar?q=chancay`);
+    assert.equal(legacySearch.status, 200);
+    const legacySearchJson = await legacySearch.json();
+    assert.ok(legacySearchJson.total >= 1);
+  });
+});

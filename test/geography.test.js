@@ -28,3 +28,10 @@ test('culture matching uses complete labels rather than incidental substrings', 
   assert.equal(getCountryFromRegion(null, 'Calimán'), 'Desconocido');
   assert.equal(getCountryFromRegion(null, 'Unknown'), 'Desconocido');
 });
+
+test('expanded geography handles Mexican cultures, Maya in Mexico, and Kuba Congo', () => {
+  assert.equal(getCountryFromRegion(null, 'Cultura Veracruz'), 'Mexico');
+  assert.equal(getCountryFromRegion(null, 'Zapoteca'), 'Mexico');
+  assert.equal(getCountryFromRegion('Isla de Jaina, Campeche, México', 'Maya'), 'Mexico');
+  assert.equal(getCountryFromRegion('República Democrática del Congo', 'Kuba'), 'República Democrática del Congo');
+});

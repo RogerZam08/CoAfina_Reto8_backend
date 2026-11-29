@@ -3,6 +3,7 @@
 
 const db = require('../config/db');
 const { getCoordinatesForRegion } = require('../lib/geography');
+const { repairWikimediaUrl } = require('../lib/wikimedia-url');
 
 const API_URL = 'https://commons.wikimedia.org/w/api.php';
 const WIKIDATA_API_URL = 'https://www.wikidata.org/w/api.php';
@@ -109,10 +110,10 @@ function stripHtml(val) {
   return String(val)
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/ /gi, ' ')
-    .replace(/&/gi, '&')
-    .replace(/"/gi, '"')
-    .replace(/'/gi, "'")
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#0*39;|&apos;/gi, "'")
     .replace(/\s+/g, ' ')
     .trim() || null;
 }
@@ -228,8 +229,8 @@ async function enrichBatch(titles) {
     return {
       pageid: page.pageid ?? null,
       title: page.title || null,
-      url: info.url || null,
-      thumburl: info.thumburl || null,
+      url: info.url ? repairWikimediaUrl(info.url) : null,
+      thumburl: info.thumburl ? repairWikimediaUrl(info.thumburl) : null,
       descriptionurl: info.descriptionurl || null,
       width: info.width ?? null,
       height: info.height ?? null,
@@ -455,7 +456,7 @@ function chunk(arr, size) {
   return out;
 }
 
-async function ensureCollection(category) {
+async function ensureCollection(category, pool = db) {
   const slug = category
     .replace(/^Category:/i, '')
     .toLowerCase()
@@ -464,9 +465,9 @@ async function ensureCollection(category) {
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
 
-  const { rows } = await db.query(
-    `INSERT INTO colecciones (nombre, categoria_commons, slug)
-     VALUES ($1, $2, $3)
+  const { rows } = await pool.query(
+    `INSERT INTO colecciones (nombre, categoria_commons, slug, ingestion_channel)
+     VALUES ($1, $2, $3, 'commons_only')
      ON CONFLICT (categoria_commons) DO UPDATE
        SET nombre = EXCLUDED.nombre, slug = EXCLUDED.slug, updated_at = now()
      RETURNING id`,
@@ -571,9 +572,7 @@ async function saveObject(pool, coleccionId, item) {
          material_tecnica = COALESCE($17::text, material_tecnica),
          url_objeto = COALESCE($18::text, url_objeto),
          lat = COALESCE($19::double precision, lat),
-         lon = COALESCE($20::double precision, lon),
-         creditos = COALESCE(creditos, $21::varchar),
-         otras_denominaciones = COALESCE(otras_denominaciones, $22::text)
+         lon = COALESCE($20::double precision, lon)
        WHERE id = $1 AND (
          commons_title IS DISTINCT FROM $2::text
          OR ($3::boolean AND titulo IS DISTINCT FROM $8::varchar)
@@ -593,8 +592,6 @@ async function saveObject(pool, coleccionId, item) {
          OR ($18::text IS NOT NULL AND url_objeto IS DISTINCT FROM $18::text)
          OR ($19::double precision IS NOT NULL AND lat IS DISTINCT FROM $19::double precision)
          OR ($20::double precision IS NOT NULL AND lon IS DISTINCT FROM $20::double precision)
-         OR (creditos IS NULL AND $21::varchar IS NOT NULL)
-         OR (otras_denominaciones IS NULL AND $22::text IS NOT NULL)
        )
        RETURNING id`,
       [
@@ -618,8 +615,6 @@ async function saveObject(pool, coleccionId, item) {
         item.url_objeto ?? null,
         item.lat ?? null,
         item.lon ?? null,
-        item.creditos ?? null,
-        item.otras_denominaciones ?? null,
       ]
     );
 

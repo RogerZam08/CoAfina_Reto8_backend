@@ -1,39 +1,48 @@
 {
-  "name": "mi-app",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "amatohtli-backend",
+  "version": "2.0.0",
+  "description": "API REST, armonización multimuseo e ingesta abierta para Amatohtli (CoAfina 2026 - Reto 08)",
+  "main": "app.js",
   "scripts": {
-    "test": "node --test",
-    "start": "node app.js",
-    "dev": "nodemon app.js",
-    "migrate": "node scripts/migrate.js",
-    "download": "node scripts/downloadImages.js",
-    "process-local": "node scripts/processLocalImages.js",
-    "diagnose-missing": "node scripts/diagnoseMissing.js",
-    "upload-cloudinary": "node scripts/uploadToCloudinary.js",
-    "sync-aiven": "node scripts/syncToAiven.js",
-    "migrate-colecciones": "node scripts/migrate-colecciones.js",
-    "sync-commons": "node scripts/sync-commons.js",
-    "audit-cultures": "node scripts/audit-cultures.js"
+    "start": "bun run app.js",
+    "dev": "bun --watch app.js",
+    "test": "bun test",
+    "init-schema": "bun run scripts/init-schema.js",
+    "migrate": "bun run scripts/migrate.js",
+    "migrate-colecciones": "bun run scripts/migrate-colecciones.js",
+    "sync-commons": "bun run scripts/sync-commons.js",
+    "sync-cleveland": "bun run scripts/sync-cleveland.js",
+    "build-snapshot": "bun run scripts/build-snapshot.js",
+    "audit-cultures": "bun run scripts/audit-cultures.js",
+    "download": "bun run scripts/downloadImages.js",
+    "process-local": "bun run scripts/processLocalImages.js",
+    "diagnose-missing": "bun run scripts/diagnoseMissing.js",
+    "upload-cloudinary": "bun run scripts/uploadToCloudinary.js"
   },
-  "keywords": [],
+  "keywords": [
+    "amatohtli",
+    "coafina",
+    "wikimedia",
+    "open-access",
+    "precolumbian"
+  ],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "axios": "^1.17.0",
-    "cli-progress": "^3.12.0",
-    "cloudinary": "^2.10.0",
+    "compression": "^1.8.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.1.0",
     "morgan": "^1.11.0",
-    "pg": "^8.16.3",
+    "pg": "^8.16.3"
+  },
+  "optionalDependencies": {
+    "cli-progress": "^3.12.0",
+    "cloudinary": "^2.10.0",
     "p-queue": "^9.3.0",
     "sharp": "^0.35.1"
-  },
-  "devDependencies": {
-    "nodemon": "^3.1.14"
   }
 }

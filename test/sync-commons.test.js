@@ -1,5 +1,8 @@
 'use strict';
 
+process.env.NODE_ENV = 'test';
+delete process.env.DB_HOST;
+
 const assert = require('node:assert/strict');
 const test = require('node:test');
 
@@ -221,11 +224,12 @@ test('saveObject rejects conflicting legacy matches and rolls back', async () =>
 test('saveObject inserts a new item', async () => {
   const pool = fakePool([]);
 
-  assert.equal(await saveObject(pool, 3, syncItem), 'inserted');
+  assert.equal(await saveObject(pool, 3, { ...syncItem, wikidataQid: 'Q999' }), 'inserted');
   const insert = pool.calls.find(call => call.sql.startsWith('INSERT INTO objetos'));
   assert.ok(insert);
   assert.match(insert.sql, /estilo_cultura_source, lugar_origen_source/);
-  assert.match(insert.sql, /'wikidata', 'wikidata'\)$/);
+  assert.equal(insert.values[21], 'wikidata');
+  assert.equal(insert.values[22], 'wikidata');
 });
 
 test('saveObject only replaces and clears culture fields managed by Wikidata', async () => {
@@ -239,8 +243,8 @@ test('saveObject only replaces and clears culture fields managed by Wikidata', a
 
   assert.equal(await saveObject(pool, 3, { ...syncItem, estilo_cultura: null, lugar_origen: null }), 'updated');
   const update = pool.calls.find(call => call.sql.startsWith('UPDATE objetos SET'));
-  assert.match(update.sql, /CASE WHEN lugar_origen_source = 'wikidata' THEN \$13::varchar ELSE lugar_origen END/);
-  assert.match(update.sql, /CASE WHEN estilo_cultura_source = 'wikidata' THEN \$14::varchar ELSE estilo_cultura END/);
-  assert.match(update.sql, /lugar_origen_source = 'wikidata' AND lugar_origen IS DISTINCT FROM \$13::varchar/);
-  assert.match(update.sql, /estilo_cultura_source = 'wikidata' AND estilo_cultura IS DISTINCT FROM \$14::varchar/);
+  assert.match(update.sql, /CASE WHEN lugar_origen_source <> 'legacy' THEN \$13::varchar ELSE lugar_origen END/);
+  assert.match(update.sql, /CASE WHEN estilo_cultura_source <> 'legacy' THEN \$14::varchar ELSE estilo_cultura END/);
+  assert.match(update.sql, /lugar_origen_source <> 'legacy' AND lugar_origen IS DISTINCT FROM \$13::varchar/);
+  assert.match(update.sql, /estilo_cultura_source <> 'legacy' AND estilo_cultura IS DISTINCT FROM \$14::varchar/);
 });

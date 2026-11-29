@@ -1,0 +1,285 @@
+-- =============================================================================
+-- Amatohtli (CoAfina 2026 - Reto 08) — Esquema SQL Unificado, Aditivo e Idempotente
+-- Compatible con PostgreSQL 14+ / Supabase (CERO DROP / TRUNCATE / DELETE)
+-- =============================================================================
+
+BEGIN;
+
+CREATE TABLE IF NOT EXISTS colecciones (
+  id                  SERIAL PRIMARY KEY,
+  nombre              TEXT NOT NULL,
+  categoria_commons   TEXT UNIQUE,
+  slug                TEXT NOT NULL UNIQUE,
+  ingestion_channel   TEXT NOT NULL DEFAULT 'wikidata_commons'
+    CHECK (ingestion_channel IN ('catalog_api', 'commons_only', 'wikidata_commons')),
+  theme_slug          TEXT NOT NULL DEFAULT 'arte-precolombino',
+  city                TEXT,
+  country             TEXT,
+  dataset_url         TEXT,
+  dataset_format      TEXT,
+  dataset_size_approx TEXT,
+  dataset_description TEXT,
+  license             TEXT,
+  created_at          TIMESTAMPTZ DEFAULT now(),
+  updated_at          TIMESTAMPTZ DEFAULT now()
+);
+
+ALTER TABLE colecciones ALTER COLUMN categoria_commons DROP NOT NULL;
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS ingestion_channel TEXT NOT NULL DEFAULT 'wikidata_commons';
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS theme_slug TEXT NOT NULL DEFAULT 'arte-precolombino';
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS city TEXT;
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS country TEXT;
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS dataset_url TEXT;
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS dataset_format TEXT;
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS dataset_size_approx TEXT;
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS dataset_description TEXT;
+ALTER TABLE colecciones ADD COLUMN IF NOT EXISTS license TEXT;
+
+CREATE TABLE IF NOT EXISTS objetos (
+  id                    BIGSERIAL PRIMARY KEY,
+  coleccion_id          INT REFERENCES colecciones(id) ON DELETE RESTRICT,
+  url_objeto            varchar(512) DEFAULT NULL,
+  titulo                varchar(512) DEFAULT NULL,
+  titulo_es             varchar(512) DEFAULT NULL,
+  autor                 varchar(255) DEFAULT NULL,
+  lugar_origen          varchar(255) DEFAULT NULL,
+  estilo_cultura        varchar(255) DEFAULT NULL,
+  fecha                 varchar(255) DEFAULT NULL,
+  tipo_objeto           varchar(255) DEFAULT NULL,
+  material_tecnica      text,
+  numero_inventario     varchar(100) DEFAULT NULL,
+  dimensiones           varchar(512) DEFAULT NULL,
+  creditos              varchar(512) DEFAULT NULL,
+  otras_denominaciones  text,
+  imagen_url            text,
+  imagen_local          varchar(255) DEFAULT NULL,
+  thumbnail_local       varchar(255) DEFAULT NULL,
+  commons_title         TEXT,
+  commons_pageid        INT,
+  thumb_url             TEXT,
+  image_width           INT,
+  image_height          INT,
+  mime                  TEXT,
+  lat                   DOUBLE PRECISION,
+  lon                   DOUBLE PRECISION,
+  wikidata_qid          VARCHAR(32),
+  license               VARCHAR(100),
+  is_precolumbian       BOOLEAN NOT NULL DEFAULT TRUE,
+  estilo_cultura_source TEXT NOT NULL DEFAULT 'legacy',
+  lugar_origen_source   TEXT NOT NULL DEFAULT 'legacy'
+);
+
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS coleccion_id INT REFERENCES colecciones(id) ON DELETE RESTRICT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS commons_title TEXT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS commons_pageid INT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS thumb_url TEXT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS image_width INT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS image_height INT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS mime TEXT;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS lat DOUBLE PRECISION;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS lon DOUBLE PRECISION;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS estilo_cultura_source TEXT NOT NULL DEFAULT 'legacy';
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS lugar_origen_source TEXT NOT NULL DEFAULT 'legacy';
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS wikidata_qid VARCHAR(32);
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS license VARCHAR(100);
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS is_precolumbian BOOLEAN NOT NULL DEFAULT TRUE;
+ALTER TABLE objetos ADD COLUMN IF NOT EXISTS titulo_es VARCHAR(512);
+
+CREATE TABLE IF NOT EXISTS aportes_comunitarios (
+  id                  BIGSERIAL PRIMARY KEY,
+  objeto_id           BIGINT REFERENCES objetos(id) ON DELETE CASCADE,
+  artwork_external_id TEXT NOT NULL,
+  autor_nombre        VARCHAR(120) NOT NULL,
+  comunidad_o_rol     VARCHAR(150),
+  tipo                VARCHAR(40) NOT NULL
+    CHECK (tipo IN ('contexto_cultural', 'nombre_originario', 'correccion_ficha', 'memoria_oral')),
+  idioma              VARCHAR(32) NOT NULL DEFAULT 'es',
+  contenido           TEXT NOT NULL,
+  referencia_url      TEXT,
+  created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS coleccion_traducciones (
+  id            SERIAL PRIMARY KEY,
+  coleccion_id  INT NOT NULL REFERENCES colecciones(id) ON DELETE CASCADE,
+  idioma        VARCHAR(10) NOT NULL,
+  nombre        TEXT NOT NULL,
+  descripcion   TEXT,
+  UNIQUE (coleccion_id, idioma)
+);
+
+CREATE TABLE IF NOT EXISTS objeto_traducciones (
+  id               BIGSERIAL PRIMARY KEY,
+  objeto_id        BIGINT NOT NULL REFERENCES objetos(id) ON DELETE CASCADE,
+  idioma           VARCHAR(10) NOT NULL,
+  titulo           VARCHAR(512),
+  estilo_cultura   VARCHAR(255),
+  lugar_origen     VARCHAR(255),
+  tipo_objeto      VARCHAR(255),
+  material_tecnica TEXT,
+  descripcion      TEXT,
+  UNIQUE (objeto_id, idioma)
+);
+
+-- Sincronización segura y sin duplicados de las 3 colecciones / 3 vías
+DO $$
+BEGIN
+  -- 1. Museum Rietberg (wikidata_commons)
+  IF EXISTS (SELECT 1 FROM colecciones WHERE slug ILIKE '%rietberg%') THEN
+    UPDATE colecciones
+    SET ingestion_channel = 'wikidata_commons',
+        theme_slug = 'arte-precolombino',
+        city = 'Zúrich',
+        country = 'Suiza',
+        dataset_url = 'https://commons.wikimedia.org/wiki/Category:Anne-Marie_und_Caspar_Reinhart_Collection_at_Museum_Rietberg,_Z%C3%BCrich',
+        dataset_format = 'MediaWiki JSON API + Wikidata SPARQL/Wikibase',
+        dataset_size_approx = '681 objetos (680 precolombinos + 1 excluido Kuba 2025.336), ~400 KB metadatos',
+        dataset_description = 'Colección Anne-Marie y Caspar Reinhart en el Museum Rietberg de Zúrich con fichas vinculadas en Wikidata y Wikimedia Commons.',
+        license = 'CC0 1.0',
+        updated_at = now()
+    WHERE slug ILIKE '%rietberg%';
+  ELSE
+    INSERT INTO colecciones (
+      nombre, categoria_commons, slug, ingestion_channel, theme_slug,
+      city, country, dataset_url, dataset_format, dataset_size_approx, dataset_description, license
+    ) VALUES (
+      'Museum Rietberg, Zürich (Anne-Marie und Caspar Reinhart Collection)',
+      'Category:Anne-Marie und Caspar Reinhart Collection at Museum Rietberg, Zürich',
+      'anne-marie-und-caspar-reinhart-collection-at-museum-rietberg-zurich',
+      'wikidata_commons',
+      'arte-precolombino',
+      'Zúrich',
+      'Suiza',
+      'https://commons.wikimedia.org/wiki/Category:Anne-Marie_und_Caspar_Reinhart_Collection_at_Museum_Rietberg,_Z%C3%BCrich',
+      'MediaWiki JSON API + Wikidata SPARQL/Wikibase',
+      '681 objetos (680 precolombinos + 1 excluido Kuba 2025.336), ~400 KB metadatos',
+      'Colección Anne-Marie y Caspar Reinhart en el Museum Rietberg de Zúrich con fichas vinculadas en Wikidata y Wikimedia Commons.',
+      'CC0 1.0'
+    );
+  END IF;
+
+  -- 2. Birmingham Museum of Art (commons_only)
+  IF EXISTS (SELECT 1 FROM colecciones WHERE slug ILIKE '%birmingham%') THEN
+    UPDATE colecciones
+    SET ingestion_channel = 'commons_only',
+        theme_slug = 'arte-precolombino',
+        city = 'Birmingham',
+        country = 'Estados Unidos',
+        dataset_url = 'https://commons.wikimedia.org/wiki/Category:Pre-Columbian_art_in_the_Birmingham_Museum_of_Art',
+        dataset_format = 'MediaWiki JSON API + Plantilla Artwork Wikitext/extmetadata',
+        dataset_size_approx = '13 archivos Wikimedia Commons, ~25 KB metadatos',
+        dataset_description = 'Obras precolombinas del Birmingham Museum of Art publicadas directamente en Wikimedia Commons sin ítems enlazados en Wikidata.',
+        license = 'CC BY 3.0',
+        updated_at = now()
+    WHERE slug ILIKE '%birmingham%';
+  ELSE
+    INSERT INTO colecciones (
+      nombre, categoria_commons, slug, ingestion_channel, theme_slug,
+      city, country, dataset_url, dataset_format, dataset_size_approx, dataset_description, license
+    ) VALUES (
+      'Pre-Columbian art in the Birmingham Museum of Art',
+      'Category:Pre-Columbian art in the Birmingham Museum of Art',
+      'pre-columbian-art-in-the-birmingham-museum-of-art',
+      'commons_only',
+      'arte-precolombino',
+      'Birmingham',
+      'Estados Unidos',
+      'https://commons.wikimedia.org/wiki/Category:Pre-Columbian_art_in_the_Birmingham_Museum_of_Art',
+      'MediaWiki JSON API + Plantilla Artwork Wikitext/extmetadata',
+      '13 archivos Wikimedia Commons, ~25 KB metadatos',
+      'Obras precolombinas del Birmingham Museum of Art publicadas directamente en Wikimedia Commons sin ítems enlazados en Wikidata.',
+      'CC BY 3.0'
+    );
+  END IF;
+
+  -- 3. Cleveland Museum of Art (catalog_api)
+  IF EXISTS (SELECT 1 FROM colecciones WHERE slug ILIKE '%cleveland%') THEN
+    UPDATE colecciones
+    SET ingestion_channel = 'catalog_api',
+        theme_slug = 'arte-precolombino',
+        city = 'Cleveland',
+        country = 'Estados Unidos',
+        dataset_url = 'https://openaccess-api.clevelandart.org/api/artworks/?department=Art+of+the+Americas&has_image=1&cc0=1',
+        dataset_format = 'REST JSON Open Access API + IIIF/CDN',
+        dataset_size_approx = '949 obras CC0 con imagen en Art of the Americas (subconjunto precolombino curado)',
+        dataset_description = 'API abierta oficial del Cleveland Museum of Art con licencia CC0, datación numérica, dimensiones, procedencia e imágenes web/print.',
+        license = 'CC0 1.0',
+        updated_at = now()
+    WHERE slug ILIKE '%cleveland%';
+  ELSE
+    INSERT INTO colecciones (
+      nombre, categoria_commons, slug, ingestion_channel, theme_slug,
+      city, country, dataset_url, dataset_format, dataset_size_approx, dataset_description, license
+    ) VALUES (
+      'Cleveland Museum of Art (Art of the Americas)',
+      NULL,
+      'cleveland-museum-of-art',
+      'catalog_api',
+      'arte-precolombino',
+      'Cleveland',
+      'Estados Unidos',
+      'https://openaccess-api.clevelandart.org/api/artworks/?department=Art+of+the+Americas&has_image=1&cc0=1',
+      'REST JSON Open Access API + IIIF/CDN',
+      '949 obras CC0 con imagen en Art of the Americas (subconjunto precolombino curado)',
+      'API abierta oficial del Cleveland Museum of Art con licencia CC0, datación numérica, dimensiones, procedencia e imágenes web/print.',
+      'CC0 1.0'
+    );
+  END IF;
+END
+$$;
+
+-- Vincular objetos huérfanos a Rietberg solo si coleccion_id IS NULL
+UPDATE objetos
+SET coleccion_id = (
+  SELECT id FROM colecciones WHERE slug ILIKE '%rietberg%' ORDER BY id LIMIT 1
+)
+WHERE coleccion_id IS NULL;
+
+-- Backfill de licencia explícita por colección donde falte
+UPDATE objetos
+SET license = 'CC BY 3.0'
+WHERE license IS NULL
+  AND coleccion_id IN (SELECT id FROM colecciones WHERE slug ILIKE '%birmingham%');
+
+UPDATE objetos
+SET license = 'CC0 1.0'
+WHERE license IS NULL
+  AND coleccion_id IN (SELECT id FROM colecciones WHERE slug ILIKE '%rietberg%');
+
+-- Exclusión curatorial explícita de pieza africana no precolombina
+UPDATE objetos
+SET is_precolumbian = FALSE
+WHERE numero_inventario = '2025.336'
+  AND is_precolumbian IS DISTINCT FROM FALSE;
+
+-- Índices aditivos de consulta y búsqueda
+CREATE INDEX IF NOT EXISTS idx_inventario ON objetos(numero_inventario);
+CREATE INDEX IF NOT EXISTS idx_tipo ON objetos(tipo_objeto);
+CREATE INDEX IF NOT EXISTS idx_lugar ON objetos(lugar_origen);
+CREATE INDEX IF NOT EXISTS idx_cultura ON objetos(estilo_cultura);
+CREATE INDEX IF NOT EXISTS idx_objetos_coleccion_id ON objetos(coleccion_id);
+CREATE INDEX IF NOT EXISTS idx_objetos_precolumbian ON objetos(is_precolumbian);
+CREATE INDEX IF NOT EXISTS idx_aportes_objeto_id ON aportes_comunitarios(objeto_id);
+CREATE INDEX IF NOT EXISTS idx_aportes_artwork_ext_id ON aportes_comunitarios(artwork_external_id);
+
+CREATE INDEX IF NOT EXISTS idx_objetos_search_fts ON objetos USING GIN (
+  to_tsvector(
+    'spanish',
+    COALESCE(titulo_es, '') || ' ' ||
+    COALESCE(titulo, '') || ' ' ||
+    COALESCE(estilo_cultura, '') || ' ' ||
+    COALESCE(lugar_origen, '') || ' ' ||
+    COALESCE(material_tecnica, '') || ' ' ||
+    COALESCE(tipo_objeto, '')
+  )
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uk_inventario_coleccion
+  ON objetos (coleccion_id, numero_inventario)
+  WHERE coleccion_id IS NOT NULL AND numero_inventario IS NOT NULL;
+
+CREATE UNIQUE INDEX IF NOT EXISTS objetos_commons_title_unique
+  ON objetos (commons_title)
+  WHERE commons_title IS NOT NULL;
+
+COMMIT;

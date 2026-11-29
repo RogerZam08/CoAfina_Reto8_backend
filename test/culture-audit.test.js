@@ -1,5 +1,8 @@
 'use strict';
 
+process.env.NODE_ENV = 'test';
+delete process.env.DB_HOST;
+
 const assert = require('node:assert/strict');
 const test = require('node:test');
 

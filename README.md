@@ -1,9 +1,9 @@
 # Amatohtli — Backend API, Armonización Multimuseo e Ingesta Abierta (CoAfina 2026 · Reto 08)
 
-API REST en **Bun 1.4+ / Node.js + Express 5 + PostgreSQL (Supabase)** con respaldo **snapshot offline-first** automático, diseñada para integrar colecciones precolombinas procedentes de múltiples museos bajo **tres vías de publicación abierta**:
+API REST en **Bun 1.4+ / Node.js + Express 5 + PostgreSQL (Supabase)** con respaldo **snapshot offline-first** automático, diseñada para integrar colecciones precolombinas procedentes de **4 museos reales** bajo **tres vías de publicación abierta**:
 
 1. **Vía 1 (`catalog_api`) — Cleveland Museum of Art**: API Open Access oficial (`CC0 1.0`).
-2. **Vía 2 (`commons_only`) — Birmingham Museum of Art**: Wikimedia Commons directo con plantilla `{{Artwork}}` y `extmetadata` (`CC BY 3.0`).
+2. **Vía 2 (`commons_only`) — Birmingham Museum of Art & Museo Chileno de Arte Precolombino (`mchap`, Santiago de Chile)**: Wikimedia Commons directo con plantilla `{{Artwork}}` y `extmetadata` (`CC BY 3.0` / `CC BY-SA 4.0`).
 3. **Vía 3 (`wikidata_commons`) — Museum Rietberg, Zürich**: Colección Anne-Marie y Caspar Reinhart vía Wikidata (`P195 Q668300`) + Wikimedia Commons (`CC0 1.0`).
 
 ---
@@ -47,14 +47,15 @@ bun run dev
 # Esquema unificado, aditivo e idempotente (colecciones, objetos, aportes_comunitarios, traducciones e índices GIN/FTS)
 bun run init-schema
 
-# Migración aditiva sobre una BD existente
-bun run migrate-colecciones
+# Documentación técnica y de datasets consolidada en la raíz del workspace (../docs/)
 
 # Vía 1: Ingesta desde Cleveland Open Access API (prueba sin escritura y real)
 bun run sync-cleveland -- --dry-run --limit 20
 bun run sync-cleveland -- --limit 44
 
 # Vía 2 / Vía 3: Ingesta desde Wikimedia Commons + Wikidata
+bun run sync-mchap -- --dry-run
+bun run sync-mchap
 bun run sync-commons -- --category "Category:Pre-Columbian art in the Birmingham Museum of Art" --dry-run
 bun run sync-commons -- --category "Category:Anne-Marie und Caspar Reinhart Collection at Museum Rietberg, Zürich"
 
@@ -77,8 +78,9 @@ bun run audit-cultures
 | `GET /api/artworks` | Catálogo armonizado con filtros (`coleccion_id`, `museum`, `region`, `culture`, `era`, `channel`, `year_min`, `year_max`, `sin_fecha`, `lang`, `q`, `sort`, `includeNonPrecolumbian`) y proyección de tarjetas () con paginación opcional (`paginated=true&page=&limit=`). |
 | `GET /api/artworks/:id` | Ficha individual completa de una obra (`?lang=es\|en`, `404` JSON si no existe). |
 | `GET /api/collections/readiness` | Cobertura porcentual de metadatos por museo, fichas de datasets abiertos y recomendaciones institucionales. |
+| `GET /api/themes` | PoC multi-temática (`AnexoAma26`, `?lang=es\|en`): colección activa `arte-precolombino` y temas PoC (`textiles-etnograficos`, `ceramica-tradicional-latam`). |
 | `GET /api/export/:format` | Descarga Open Access en `json`, `csv` o `geojson` con los mismos filtros de `/api/artworks`. |
-| `GET /api/artworks/:id/contributions` | Lista aportes comunitarios / nombres originarios / correcciones de ficha. |
+| `GET /api/artworks/:id/contributions` | Lista aportes comunitarios / nombres originarios / correcciones de ficha (soporta `?tipo=` e `?idioma=` con semillas `zap`, `qu`, `nah`, `arn`). |
 | `POST /api/artworks/:id/contributions` | Registra un nuevo aporte comunitario validado (`201`). |
 | `POST /api/ai/guide` | Guía curatorial determinista 100% local (`mode: "verified-local"`, `intent`, `citations`, `followUpQuestions`). |
 | `GET /api/proxy?url=...` | Proxy seguro de imágenes con allowlist HTTPS anti-SSRF y caché LRU. |

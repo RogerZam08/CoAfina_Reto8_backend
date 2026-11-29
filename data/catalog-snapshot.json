@@ -5144,10 +5144,10 @@
       "culture": "Cultura sin atribución",
       "place_of_origin": "Perú",
       "region": "Andes",
-      "date_start": null,
-      "date_end": null,
+      "date_start": 1,
+      "date_end": 500,
       "date_label": "Periodo Intermedio Temprano, primera mitad del primer milenio",
-      "era": "Fecha desconocida",
+      "era": "Intermedio temprano",
       "object_type": "Textil",
       "material": "fibra natural (pelo de camélido, algodón), bordada",
       "dimensions": "Medida total: 21 x 55 x 0,5 cm Medida parcial: 5 x 34 x 0,5 cm",
@@ -5172,8 +5172,7 @@
       "is_precolumbian": true,
       "completeness_score": 80,
       "metadata_gaps": [
-        "cultura",
-        "fecha_rango"
+        "cultura"
       ]
     },
     {
@@ -7938,10 +7937,10 @@
       "culture": "Olmeca",
       "place_of_origin": "México",
       "region": "Mesoamérica",
-      "date_start": null,
-      "date_end": null,
-      "date_label": "2.–primer milenio a. C.",
-      "era": "Fecha desconocida",
+      "date_start": -2000,
+      "date_end": -1,
+      "date_label": "2.º–1.er milenio a. C.",
+      "era": "Preclásico y Formativo tardío",
       "object_type": "Herramienta / Accesorio / Objeto pequeño",
       "material": "piedra, tallada, pulida",
       "dimensions": "Medida total: 19,7 x 5,4 x 3,1 cm",
@@ -7965,9 +7964,7 @@
       },
       "is_precolumbian": true,
       "completeness_score": 90,
-      "metadata_gaps": [
-        "fecha_rango"
-      ]
+      "metadata_gaps": []
     },
     {
       "id": "rietberg-2025-270",
@@ -8075,10 +8072,10 @@
       "culture": "Olmeca",
       "place_of_origin": "México",
       "region": "Mesoamérica",
-      "date_start": null,
-      "date_end": null,
-      "date_label": "2.–primer milenio a. C.",
-      "era": "Fecha desconocida",
+      "date_start": -2000,
+      "date_end": -1,
+      "date_label": "2.º–1.er milenio a. C.",
+      "era": "Preclásico y Formativo tardío",
       "object_type": "Herramienta / Accesorio / Objeto pequeño",
       "material": "piedra, tallada, pulida",
       "dimensions": "Medida total: 18,8 x 8,5 x 4,5 cm",
@@ -8102,9 +8099,7 @@
       },
       "is_precolumbian": true,
       "completeness_score": 90,
-      "metadata_gaps": [
-        "fecha_rango"
-      ]
+      "metadata_gaps": []
     },
     {
       "id": "rietberg-2025-277",
@@ -16432,10 +16427,10 @@
       "culture": "Teotihuacán",
       "place_of_origin": "Teotihuacán",
       "region": "Mesoamérica",
-      "date_start": null,
-      "date_end": null,
-      "date_label": "primera mitad primer milenio",
-      "era": "Fecha desconocida",
+      "date_start": 1,
+      "date_end": 500,
+      "date_label": "Primera mitad del primer milenio d. C.",
+      "era": "Intermedio temprano",
       "object_type": "Máscara",
       "material": "arcilla, cocida, pintada",
       "dimensions": "Medida total: 7,4 x 7,9 x 4,9 cm",
@@ -16459,9 +16454,7 @@
       },
       "is_precolumbian": true,
       "completeness_score": 90,
-      "metadata_gaps": [
-        "fecha_rango"
-      ]
+      "metadata_gaps": []
     },
     {
       "id": "rietberg-2025-466",
@@ -22833,10 +22826,10 @@
       "culture": "Cultura Valdivia",
       "place_of_origin": "Origen sin especificar",
       "region": "Andes",
-      "date_start": null,
-      "date_end": null,
-      "date_label": "alrededor de 3000",
-      "era": "Fecha desconocida",
+      "date_start": -3200,
+      "date_end": -2800,
+      "date_label": "Alrededor de 3000 a. C.",
+      "era": "Formativo temprano",
       "object_type": "Figura",
       "material": "arcilla, cocida, pintada",
       "dimensions": "Medida total: 4,6 x 1,5 x 1,1 cm",
@@ -22861,8 +22854,7 @@
       "is_precolumbian": true,
       "completeness_score": 80,
       "metadata_gaps": [
-        "lugar_origen",
-        "fecha_rango"
+        "lugar_origen"
       ]
     },
     {
